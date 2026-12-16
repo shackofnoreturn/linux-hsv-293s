@@ -1,0 +1,128 @@
+# Developer Notes
+
+Internal implementation notes and hardware evidence for the M Box / HSV 2936 Linux driver. Keep user installation and ordinary usage in [README.md](README.md).
+
+## Development Setup
+
+The hardware-tested environment is native Linux on Omarchy. WSL USB forwarding on the Windows development laptop was not reliable, so use WSL for code/tests only.
+
+```sh
+sudo pacman -S --needed python python-pip hidapi
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests -v
+```
+
+Run the read-only discovery probe:
+
+```sh
+python probe.py --json
+```
+
+It saves a complete report to `probe-results.json` by default, including HIDAPI fields and Linux sysfs metadata/report descriptors when available.
+
+## Hardware Identity
+
+Observed on the tested unit:
+
+- USB VID/PID: `6603:1014`
+- Manufacturer: `HOTSPOTEKUSB`
+- Product: `HOTSPOTEKUSB HID DEMO`
+- USB release: `0002`
+- Serial: `4250D278113B`
+- Composite HID interfaces: vendor-defined interface `00` and boot-keyboard interface `01`
+- Vendor interface report descriptor: 54 bytes; input report size 512 bytes, output report size 1024 bytes
+- Keyboard interface report descriptor: 63 bytes
+
+DeckBridge currently lists `6603:1014` as a 293V3-family / HSV293SV3 refresh, but marks `0x1014` individually unverified. Our device is now hardware-tested for input and initialization; display output still requires validation.
+
+## Confirmed Input Protocol
+
+All fifteen keys were pressed on the physical unit. Events arrive on interface `00` as 512-byte input reports:
+
+```text
+ACK 00 00 OK 00 00 KEY STATE ...
+```
+
+The fixed prefix is `ACK\0\0OK\0\0`. Byte 9 is the key ID, byte 10 is state (`0x01` down, `0x00` up). Confirmed mapping:
+
+| Physical position | Key ID | Physical position | Key ID | Physical position | Key ID |
+| --- | ---: | --- | ---: | --- | ---: |
+| 1-1 | 0x0d | 1-2 | 0x0a | 1-3 | 0x07 |
+| 1-4 | 0x04 | 1-5 | 0x01 | 2-1 | 0x0e |
+| 2-2 | 0x0b | 2-3 | 0x08 | 2-4 | 0x05 |
+| 2-5 | 0x02 | 3-1 | 0x0f | 3-2 | 0x0c |
+| 3-3 | 0x09 | 3-4 | 0x06 | 3-5 | 0x03 |
+
+The boot-keyboard interface enumerates but `evtest` showed no key events. Use the vendor HID interface for the driver.
+
+## Confirmed Startup
+
+The following sequence visibly initialized the unit, started input reporting and supported all-key down/up capture:
+
+1. `DIS`
+2. `LIG 100`
+3. `CLE all`
+4. `STP`
+5. `CONNECT` every 8 seconds
+
+Every output HID report is 1024 payload bytes plus the leading report-ID byte (`0x00`) when written through `/dev/hidraw`. Startup clears all fifteen button images, so the listener keeps initialization opt-in. The current heartbeat thread is tested on hardware; reconnect recovery and clean protocol shutdown are not implemented yet.
+
+## Capture Tools and Evidence
+
+- `probe.py`: passive enumeration and sysfs/report-descriptor metadata.
+- `capture_input.py`: guided, labeled input capture. `--activate-keys` and `--wake-screen` are diagnostic alternatives; `--mirabox-v3-init` runs the full startup/heartbeat profile.
+- `driver.py`: current user-facing listener, brightness and image commands.
+- `probe-results-unplugged.json`, `probe-results-pluggedin*.json`: identity comparison.
+- `input-capture-v3-init-full-capture.json`: all fifteen verified key IDs and down/up reports.
+- `input-capture-companion-init-v2.json`, `input-capture-dis.json`, `input-capture-usbmon.json`, `input-capture-v3-init.json`, `input-capture-v3-init-full-capture.json`: iterative diagnostic captures.
+- `mbox.pcapng`, `mbox-usb.txt`: USB monitor attempt. The earlier capture was an incomplete/root-hub-only trace; do not treat it as evidence that the device sent no packets.
+- `evtest.log`: confirms the keyboard-class node enumerates; it contains no key transitions.
+
+Capture JSON/pcap files include device serials, USB paths and input data. Review before sharing outside this repository.
+
+## Current Implementation
+
+`driver.py listen` opens interface `00` read-only and prints confirmed row/column and down/up events. `driver.py listen --initialize` opens it read/write, sends the confirmed startup sequence and maintains the heartbeat; initialization clears all images.
+
+`driver.py brightness LEVEL` sends a `LIG` command. `driver.py set-image ROW COLUMN IMAGE` uses Pillow to fit an input image to the 112×112 v3 reference geometry, JPEG-encodes it, then sends one `BAT`, padded 1024-byte image chunks and `STP`. It wakes the display and sets brightness to 100 before upload, but does not clear other keys. `clear-key` and `clear-all` send explicit clear commands.
+
+`configure.py` edits a local JSON profile containing global brightness and per-key labels, icon paths and commands. The wizard copies selected icons under `icons/`. `driver.py run config.json` applies the profile and listens for key-down actions, printing configured labels with each key event; `--initialize` first clears the entire panel. Profile commands are parsed with `shlex` and launched as argument lists without a shell. Treat profiles as executable user configuration and run only profiles you trust.
+
+Brightness and image rendering are implemented but not yet verified on physical hardware. The first Omarchy test should use a low-risk brightness setting, then one small image on one key before trying a full layout.
+
+## Feature Roadmap
+
+### Implemented; needs hardware validation where noted
+
+- [x] Passive USB/HID discovery and report descriptor capture.
+- [x] 15-key map and press/release event parser.
+- [x] Persistent input listener with read-only default.
+- [x] Opt-in startup (`DIS`, `LIG`, `CLE all`, `STP`) and 8-second `CONNECT` heartbeat.
+- [x] Brightness command (`LIG`, hardware result not yet verified).
+- [x] Single-key JPEG image command (`BAT` / data / `STP`, rendering not yet verified).
+- [x] Guided profile editor and profile runner for labels, icons, brightness and key-down commands.
+
+### Remaining engineering work
+
+- [ ] Hardware-test brightness range, including 0, middle and 100; verify whether setting persists after reconnect.
+- [ ] Hardware-test one small image on one key; confirm 112×112, rotation, colors, packet boundaries, delay/pacing and commit behavior. Only then test additional keys.
+- [ ] Add robust disconnect/reconnect recovery and clean shutdown without clearing saved screens.
+- [ ] Add narrowly scoped udev permissions so normal use does not require `sudo`.
+- [ ] Add tests for image normalization and profile editor interaction, in addition to packet framing/chunking, invalid coordinates and malformed profiles.
+- [ ] Test persistence, cold boot, unplug/replug, idle/sleep and host suspend/resume.
+- [ ] Investigate three extra side displays/softbuttons only if present on this physical unit; the profile has candidate IDs `0x10`–`0x12`, but they are not confirmed by its descriptors/captures.
+- [ ] Investigate `HAN` sleep/standby and any non-destructive firmware/device-info query only after core display behavior is reliable.
+- [ ] Do not implement rotary encoders, touch strip, RGB rings, vibration, audio control or firmware update without evidence this unit has them.
+
+## References
+
+- [DeckBridge supported devices](https://github.com/lukasMega/DeckBridge/blob/main/docs/devices.mdx)
+- [DeckBridge device specifications](https://github.com/lukasMega/DeckBridge/blob/main/docs/device-specs.mdx)
+- [DeckBridge Mirabox v3 driver](https://github.com/lukasMega/DeckBridge/tree/main/src/ts/src/devices/mirabox)
+- [Bitfocus HSV-293S model profile](https://github.com/bitfocus/companion-surface-mirabox-stream-dock/blob/main/src/models/HSV-293S.ts)
+- [Bitfocus Mirabox module request #1494](https://github.com/bitfocus/companion-module-requests/issues/1494)
+- [Related FIFINE D6 reverse-engineering notes](https://github.com/bitfocus/companion-surface-mirabox-stream-dock/issues/32)
+- Official platform software: [Windows](https://key123.vip/win), [macOS](https://key123.vip/mac)
+

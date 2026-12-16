@@ -1,17 +1,22 @@
-"""Minimal HSV-293SV3 input driver for Linux hidraw."""
+"""Linux userspace driver for the M Box / HSV293SV3 Stream Deck-style controller."""
 
 from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from io import BytesIO
+import json
 import os
 import platform
 import select
+import shlex
+import subprocess
 import sys
 from threading import Event, Thread
 import time
-from typing import Any
+from pathlib import Path
+from typing import Any, Callable
 
 from capture_input import discover_device
 
@@ -19,26 +24,21 @@ VENDOR_ID = 0x6603
 PRODUCT_ID = 0x1014
 INPUT_REPORT_SIZE = 512
 OUTPUT_REPORT_SIZE = 1024
+KEY_IMAGE_WIDTH = 112
+KEY_IMAGE_HEIGHT = 112
 ACK_PREFIX = b"ACK\x00\x00OK\x00\x00"
 OUTPUT_PREFIX = b"\x00CRT\x00\x00"
 HEARTBEAT_SECONDS = 8
 
 KEY_ID_TO_POSITION = {
-    0x0D: (1, 1),
-    0x0A: (1, 2),
-    0x07: (1, 3),
-    0x04: (1, 4),
-    0x01: (1, 5),
-    0x0E: (2, 1),
-    0x0B: (2, 2),
-    0x08: (2, 3),
-    0x05: (2, 4),
-    0x02: (2, 5),
-    0x0F: (3, 1),
-    0x0C: (3, 2),
-    0x09: (3, 3),
-    0x06: (3, 4),
-    0x03: (3, 5),
+    0x0D: (1, 1), 0x0A: (1, 2), 0x07: (1, 3), 0x04: (1, 4), 0x01: (1, 5),
+    0x0E: (2, 1), 0x0B: (2, 2), 0x08: (2, 3), 0x05: (2, 4), 0x02: (2, 5),
+    0x0F: (3, 1), 0x0C: (3, 2), 0x09: (3, 3), 0x06: (3, 4), 0x03: (3, 5),
+}
+POSITION_TO_IMAGE_ID = {
+    **{(1, column): 10 + column for column in range(1, 6)},
+    **{(2, column): 5 + column for column in range(1, 6)},
+    **{(3, column): column for column in range(1, 6)},
 }
 
 
@@ -51,7 +51,7 @@ class KeyEvent:
 
 
 def parse_input_report(report: bytes) -> list[KeyEvent]:
-    """Decode ACK reports; tolerate multiple records in one hidraw read."""
+    """Decode one or more ACK key reports from a hidraw read."""
     events = []
     offset = 0
     while True:
@@ -75,6 +75,8 @@ def _output_report(command: bytes, *, brightness: int | None = None) -> bytes:
     if brightness is None:
         payload = OUTPUT_PREFIX + command
     else:
+        if not 0 <= brightness <= 100:
+            raise ValueError("brightness must be from 0 to 100")
         payload = OUTPUT_PREFIX + command + b"\x00\x00" + bytes([brightness])
     return payload.ljust(OUTPUT_REPORT_SIZE + 1, b"\x00")
 
@@ -86,11 +88,11 @@ def _write_all(fd: int, report: bytes) -> None:
 
 
 def initialize_deck(fd: int) -> list[str]:
-    """Run the captured 293V3 startup; this clears all key images."""
+    """Initialize the verified 293V3-family profile; clears all key images."""
     commands = [
         ("DIS", _output_report(b"DIS")),
         ("LIG 100", _output_report(b"LIG", brightness=100)),
-        ("CLE all", _output_report(b"CLE\x00\x00\x00\xff")),
+        ("CLE all", build_clear_report(0xFF)),
         ("STP", _output_report(b"STP")),
     ]
     for _, report in commands:
@@ -98,7 +100,157 @@ def initialize_deck(fd: int) -> list[str]:
     return [name for name, _ in commands]
 
 
-def listen(fd: int, heartbeat: bool = False) -> None:
+def image_id_for_position(row: int, column: int) -> int:
+    try:
+        return POSITION_TO_IMAGE_ID[(row, column)]
+    except KeyError as error:
+        raise ValueError("row must be 1..3 and column must be 1..5") from error
+
+
+def encode_key_image(image_path: Path) -> bytes:
+    """Crop/fit an image to the 293V3 reference geometry and encode JPEG."""
+    try:
+        from PIL import Image, ImageOps
+    except ImportError as error:
+        raise RuntimeError(
+            "Image support requires Pillow. Install project dependencies with: "
+            "python -m pip install -r requirements.txt"
+        ) from error
+
+    with Image.open(image_path) as source:
+        image = ImageOps.fit(
+            source.convert("RGB"),
+            (KEY_IMAGE_WIDTH, KEY_IMAGE_HEIGHT),
+            method=Image.Resampling.LANCZOS,
+        )
+        output = BytesIO()
+        image.save(output, format="JPEG", quality=90, optimize=True)
+    encoded = output.getvalue()
+    if not encoded:
+        raise ValueError("Image conversion produced an empty JPEG")
+    return encoded
+
+
+def build_bat_report(image_data: bytes, image_id: int) -> bytes:
+    if not 1 <= image_id <= 15:
+        raise ValueError("image ID must be 1..15")
+    if not image_data or len(image_data) > 0xFFFF:
+        raise ValueError("encoded JPEG must contain 1..65535 bytes")
+    length = len(image_data).to_bytes(2, "big")
+    return _output_report(b"BAT\x00\x00" + length + bytes([image_id]))
+
+
+def build_image_reports(image_data: bytes, image_id: int) -> list[bytes]:
+    reports = [build_bat_report(image_data, image_id)]
+    for offset in range(0, len(image_data), OUTPUT_REPORT_SIZE):
+        chunk = image_data[offset:offset + OUTPUT_REPORT_SIZE]
+        reports.append(b"\x00" + chunk.ljust(OUTPUT_REPORT_SIZE, b"\x00"))
+    reports.append(_output_report(b"STP"))
+    return reports
+
+
+def build_clear_report(image_id: int) -> bytes:
+    if image_id not in range(1, 16) and image_id != 0xFF:
+        raise ValueError("clear ID must be 1..15 or 255 for all keys")
+    return _output_report(b"CLE\x00\x00\x00" + bytes([image_id]))
+
+
+def set_key_image(fd: int, image_data: bytes, image_id: int, *, wake: bool = True) -> int:
+    if wake:
+        _write_all(fd, _output_report(b"DIS"))
+        _write_all(fd, _output_report(b"LIG", brightness=100))
+    reports = build_image_reports(image_data, image_id)
+    for report in reports:
+        _write_all(fd, report)
+    return len(reports) + (2 if wake else 0)
+
+
+def load_profile(path: Path) -> dict[str, Any]:
+    try:
+        profile = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise ValueError(f"Could not read profile {path}: {error}") from error
+    if not isinstance(profile, dict) or profile.get("version") != 1:
+        raise ValueError("profile must be a JSON object with version 1")
+    brightness = profile.get("brightness", 100)
+    if not isinstance(brightness, int) or isinstance(brightness, bool) or not 0 <= brightness <= 100:
+        raise ValueError("profile brightness must be an integer from 0 to 100")
+    keys = profile.get("keys", {})
+    if not isinstance(keys, dict):
+        raise ValueError("profile keys must be an object")
+    normalized_keys = {}
+    for position, entry in keys.items():
+        try:
+            row_text, column_text = position.split("-", 1)
+            row, column = int(row_text), int(column_text)
+            image_id_for_position(row, column)
+            if position != f"{row}-{column}":
+                raise ValueError("position must use canonical row-column format")
+        except (ValueError, AttributeError) as error:
+            raise ValueError(f"invalid key position {position!r}; expected row-column 1-1..3-5") from error
+        if not isinstance(entry, dict):
+            raise ValueError(f"key profile {position} must be an object")
+        image = entry.get("image")
+        command = entry.get("command")
+        label = entry.get("label", "")
+        if image is not None and not isinstance(image, str):
+            raise ValueError(f"key image for {position} must be a path string")
+        if not isinstance(label, str):
+            raise ValueError(f"key label for {position} must be a string")
+        if command is not None:
+            if not isinstance(command, str):
+                raise ValueError(f"key command for {position} must be a string")
+            try:
+                shlex.split(command)
+            except ValueError as error:
+                raise ValueError(f"invalid command for {position}: {error}") from error
+        normalized_keys[position] = {"label": label, "image": image, "command": command}
+    return {"version": 1, "brightness": brightness, "keys": normalized_keys}
+
+
+def _launch_profile_action(profile_path: Path, position: str, entry: dict[str, Any]) -> None:
+    command = entry.get("command")
+    if not command:
+        return
+    arguments = shlex.split(command)
+    if not arguments:
+        return
+    subprocess.Popen(arguments, cwd=profile_path.parent)
+    print(f"Launched configured action for {position}.", flush=True)
+
+
+def apply_profile(fd: int, profile_path: Path, profile: dict[str, Any], *, initialize: bool) -> int:
+    if initialize:
+        initialize_deck(fd)
+    else:
+        _write_all(fd, _output_report(b"DIS"))
+        _write_all(fd, _output_report(b"LIG", brightness=profile["brightness"]))
+
+    report_count = 4 if initialize else 2
+    if initialize and profile["brightness"] != 100:
+        _write_all(fd, _output_report(b"LIG", brightness=profile["brightness"]))
+        report_count += 1
+
+    for position, entry in profile["keys"].items():
+        if not entry["image"]:
+            continue
+        row, column = (int(value) for value in position.split("-", 1))
+        image_path = Path(entry["image"]).expanduser()
+        if not image_path.is_absolute():
+            image_path = profile_path.parent / image_path
+        image_data = encode_key_image(image_path)
+        report_count += set_key_image(
+            fd, image_data, image_id_for_position(row, column), wake=False
+        )
+    return report_count
+
+
+def listen(
+    fd: int,
+    heartbeat: bool = False,
+    on_press: Callable[[KeyEvent], None] | None = None,
+    key_labels: dict[str, str] | None = None,
+) -> None:
     stop = Event()
     heartbeat_thread = None
     if heartbeat:
@@ -131,12 +283,18 @@ def listen(fd: int, heartbeat: bool = False) -> None:
                     if event.row is not None
                     else "unmapped control"
                 )
+                if key_labels and event.row is not None and event.column is not None:
+                    label = key_labels.get(f"{event.row}-{event.column}")
+                    if label:
+                        key_name = f"{key_name} ({label})"
                 state = "down" if event.pressed else "up"
                 print(
                     f"{datetime.now(timezone.utc).isoformat()} "
                     f"{key_name} key=0x{event.key_id:02x} {state}",
                     flush=True,
                 )
+                if event.pressed and on_press is not None:
+                    on_press(event)
     except KeyboardInterrupt:
         print("Stopping listener.", flush=True)
     finally:
@@ -162,18 +320,37 @@ def _find_vendor_interface(device: dict[str, Any]) -> dict[str, Any] | None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Listen for HSV-293SV3 key events on Linux."
+        description="Control HSV-293SV3 key input and LCDs on Linux."
     )
-    parser.add_argument(
-        "command", nargs="?", choices=("listen",), default="listen"
-    )
-    parser.add_argument("--device", help="Override the discovered /dev/hidraw path.")
-    parser.add_argument(
+    subparsers = parser.add_subparsers(dest="command")
+    listen_parser = subparsers.add_parser("listen", help="Listen for key down/up events.")
+    listen_parser.add_argument("--device", help="Override the discovered /dev/hidraw path.")
+    listen_parser.add_argument(
         "--initialize",
         action="store_true",
         help="Send DIS/LIG/CLE-all/STP first; this erases all button images.",
     )
+    brightness_parser = subparsers.add_parser("brightness", help="Set the LCD backlight level.")
+    brightness_parser.add_argument("level", type=int, help="Brightness from 0 to 100.")
+    brightness_parser.add_argument("--device", help="Override the discovered /dev/hidraw path.")
+    image_parser = subparsers.add_parser("set-image", help="Upload one LCD key image (experimental).")
+    image_parser.add_argument("row", type=int, choices=range(1, 4))
+    image_parser.add_argument("column", type=int, choices=range(1, 6))
+    image_parser.add_argument("image", type=Path)
+    image_parser.add_argument("--device", help="Override the discovered /dev/hidraw path.")
+    clear_parser = subparsers.add_parser("clear-key", help="Clear one LCD key.")
+    clear_parser.add_argument("row", type=int, choices=range(1, 4))
+    clear_parser.add_argument("column", type=int, choices=range(1, 6))
+    clear_parser.add_argument("--device", help="Override the discovered /dev/hidraw path.")
+    clear_all_parser = subparsers.add_parser("clear-all", help="Clear all 15 LCD keys.")
+    clear_all_parser.add_argument("--device", help="Override the discovered /dev/hidraw path.")
+    run_parser = subparsers.add_parser("run", help="Apply a saved key profile and listen for actions.")
+    run_parser.add_argument("profile", type=Path, nargs="?", default=Path("config.json"))
+    run_parser.add_argument("--initialize", action="store_true", help="Clear all images before applying this profile.")
+    run_parser.add_argument("--device", help="Override the discovered /dev/hidraw path.")
     args = parser.parse_args(argv)
+    if args.command is None:
+        args = parser.parse_args(["listen"])
 
     if platform.system() != "Linux":
         print("This driver requires Linux sysfs and hidraw.", file=sys.stderr)
@@ -193,25 +370,86 @@ def main(argv: list[str] | None = None) -> int:
         f"Found {device['product']} {device['vendor_id']}:{device['product_id']} "
         f"serial={device['serial'] or '-'} on {path}"
     )
-    if args.initialize:
-        print("Initialization clears every key image on the device.")
+    if args.command == "brightness" and not 0 <= args.level <= 100:
+        parser.error("brightness must be between 0 and 100")
+    profile = None
+    profile_path = None
+    if args.command == "run":
+        profile_path = args.profile.expanduser().resolve()
+        try:
+            profile = load_profile(profile_path)
+        except ValueError as error:
+            print(error, file=sys.stderr)
+            return 2
 
-    flags = os.O_RDWR if args.initialize else os.O_RDONLY
+    write_operation = args.command in {"brightness", "set-image", "clear-key", "clear-all", "run"}
+    if args.command == "listen" and args.initialize:
+        print("Initialization clears every key image on the device.")
+    if args.command == "clear-all":
+        print("This will clear all fifteen button images.")
+    if args.command == "run" and args.initialize:
+        print("Profile initialization clears every key image on the device.")
+
+    flags = os.O_RDWR if (write_operation or (args.command == "listen" and args.initialize)) else os.O_RDONLY
     try:
         fd = os.open(path, flags | os.O_NONBLOCK)
     except PermissionError:
         print(f"Permission denied opening {path}; install a udev rule or run with sudo.", file=sys.stderr)
         return 1
     try:
-        if args.initialize:
+        if args.command == "listen" and args.initialize:
             commands = initialize_deck(fd)
             print(f"Sent startup commands: {', '.join(commands)}")
             listen(fd, heartbeat=True)
-        else:
+        elif args.command == "listen":
             print("Listening without sending commands; use --initialize only if screen clearing is acceptable.")
             listen(fd)
-    except OSError as error:
-        print(f"HID I/O failed: {error}", file=sys.stderr)
+        elif args.command == "brightness":
+            _write_all(fd, _output_report(b"LIG", brightness=args.level))
+            print(f"Set brightness to {args.level}.")
+        elif args.command == "set-image":
+            image_id = image_id_for_position(args.row, args.column)
+            image_data = encode_key_image(args.image)
+            report_count = set_key_image(fd, image_data, image_id)
+            print(
+                f"Uploaded {len(image_data)} JPEG bytes to row {args.row}, "
+                f"column {args.column} (image ID {image_id}; {report_count} reports)."
+            )
+        elif args.command == "clear-key":
+            image_id = image_id_for_position(args.row, args.column)
+            _write_all(fd, build_clear_report(image_id))
+            _write_all(fd, _output_report(b"STP"))
+            print(f"Cleared row {args.row}, column {args.column} (image ID {image_id}).")
+        elif args.command == "clear-all":
+            _write_all(fd, build_clear_report(0xFF))
+            _write_all(fd, _output_report(b"STP"))
+            print("Cleared all fifteen button images.")
+        elif args.command == "run":
+            report_count = apply_profile(
+                fd, profile_path, profile, initialize=args.initialize
+            )
+            print(f"Applied profile ({report_count} output reports). Listening for keys.")
+
+            def on_press(event: KeyEvent) -> None:
+                if event.row is None or event.column is None:
+                    return
+                position = f"{event.row}-{event.column}"
+                entry = profile["keys"].get(position, {})
+                try:
+                    _launch_profile_action(profile_path, position, entry)
+                except OSError as error:
+                    print(f"Could not launch action for {position}: {error}", file=sys.stderr)
+
+            key_labels = {
+                position: entry["label"]
+                for position, entry in profile["keys"].items()
+                if entry["label"]
+            }
+            listen(fd, heartbeat=True, on_press=on_press, key_labels=key_labels)
+        else:
+            parser.error(f"unsupported command: {args.command}")
+    except (OSError, RuntimeError, ValueError) as error:
+        print(f"Driver operation failed: {error}", file=sys.stderr)
         return 1
     finally:
         os.close(fd)
