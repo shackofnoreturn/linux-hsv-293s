@@ -131,6 +131,29 @@ The user confirmed live brightness, profile switching, preset actions, and Clock
 - [ ] Add system monitoring widgets for CPU and audio status. Memory usage is available as a side widget, updated once per minute; hardware-test it on Omarchy.
 - [ ] Add context-aware profile switching and nested folders.
 
+### More Feature Ideas
+
+- [ ] Add a Pomodoro timer with configurable focus and break durations and a key countdown.
+- [ ] Add reusable countdown timers with an on-device countdown and desktop notification.
+- [ ] Add a stopwatch with start, pause and reset actions.
+- [ ] Add a world-clock widget with selectable cities and time zones.
+- [ ] Show the next calendar event and its start time, using an explicitly configured calendar source.
+- [ ] Add weather and forecast widgets for a user-selected location and provider.
+- [ ] Add a daily affirmation or motivational quote key with a customizable local quote collection.
+- [ ] Add a virtual dice roller with selectable dice sizes and results displayed on a key.
+- [ ] Add a random-choice picker for configurable lists, such as games, meals or activities.
+- [ ] Add a coin-flip key that displays heads or tails.
+- [ ] Add a customizable bingo card with buttons to mark and reset squares.
+- [ ] Add a scorekeeper with configurable teams, increment and decrement controls, and a reset confirmation.
+- [ ] Add a habit tracker with daily check-ins and an optional streak display.
+- [ ] Add quick text snippets that insert user-defined text into the focused application when supported by the desktop session.
+- [ ] Add a clipboard history picker that requires explicit opt-in and allows clearing stored entries.
+- [ ] Add a key that opens a randomly selected item from a user-maintained bookmark collection.
+- [ ] Add an image slideshow for idle keys, with configurable images and update interval.
+- [ ] Add animated key icons with adjustable frame rate and device-write limits.
+- [ ] Add a color palette tool that displays saved swatches and copies a selected color code.
+- [ ] Add a network reachability widget for a user-specified host, with configurable polling and no public endpoint by default.
+
 Stream-deck workflows commonly include production, gaming, creative work, communication, productivity and coding. The current action categories cover media, audio, applications and system controls; other integrations above need their own implementation and testing. See [Elgato's workflow and feature overview](https://www.elgato.com/us/en/p/stream-deck-mk2-black).
 
 ## References
