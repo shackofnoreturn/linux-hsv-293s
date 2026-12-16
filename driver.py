@@ -191,6 +191,7 @@ def load_profile(path: Path) -> dict[str, Any]:
             raise ValueError(f"key profile {position} must be an object")
         image = entry.get("image")
         command = entry.get("command")
+        actions = entry.get("actions")
         label = entry.get("label", "")
         switch_profile = entry.get("switch_profile")
         if image is not None and not isinstance(image, str):
@@ -201,6 +202,17 @@ def load_profile(path: Path) -> dict[str, Any]:
             raise ValueError(f"invalid profile target for {position}")
         if switch_profile and command:
             raise ValueError(f"key {position} cannot have both a command and profile target")
+        if actions is not None:
+            if not isinstance(actions, list) or not actions or any(not isinstance(action, str) or not action.strip() for action in actions):
+                raise ValueError(f"key actions for {position} must be a non-empty list of strings")
+            try:
+                for action in actions:
+                    if not shlex.split(action):
+                        raise ValueError("empty action")
+            except ValueError as error:
+                raise ValueError(f"invalid action sequence for {position}: {error}") from error
+            if command or switch_profile:
+                raise ValueError(f"key {position} cannot combine actions with another action")
         if command is not None:
             if not isinstance(command, str):
                 raise ValueError(f"key command for {position} must be a string")
@@ -209,10 +221,12 @@ def load_profile(path: Path) -> dict[str, Any]:
             except ValueError as error:
                 raise ValueError(f"invalid command for {position}: {error}") from error
         normalized_keys[position] = {"label": label, "image": image, "command": command}
+        if actions is not None:
+            normalized_keys[position]["actions"] = actions
         if switch_profile:
             normalized_keys[position]["switch_profile"] = switch_profile
     widgets = profile.get("side_widgets", ["Off", "Off", "Off"])
-    if not isinstance(widgets, list) or len(widgets) != 3 or any(widget not in ("Off", "Clock", "Date", "Memory") for widget in widgets):
+    if not isinstance(widgets, list) or len(widgets) != 3 or any(widget not in ("Off", "Clock", "Date", "Memory", "CPU", "Audio") for widget in widgets):
         raise ValueError("side_widgets must contain three valid widget selections")
     return {"version": 1, "brightness": brightness, "keys": normalized_keys, "side_widgets": widgets}
 
@@ -232,6 +246,36 @@ def memory_usage() -> str:
         return "RAM --"
 
 
+def cpu_status() -> str:
+    try:
+        load = os.getloadavg()[0]
+        return f"CPU {load:.2f}"
+    except (AttributeError, OSError):
+        return "CPU --"
+
+
+def audio_status() -> str:
+    mute = "?"
+    playback = "--"
+    try:
+        result = subprocess.run(
+            ["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"],
+            capture_output=True, text=True, timeout=1, check=True,
+        ).stdout
+        mute = "M" if "MUTED" in result.upper() else "A"
+    except (OSError, subprocess.SubprocessError):
+        pass
+    try:
+        result = subprocess.run(
+            ["playerctl", "status"],
+            capture_output=True, text=True, timeout=1, check=True,
+        ).stdout.strip().lower()
+        playback = {"playing": "P", "paused": "p"}.get(result, "-")
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return f"{mute} {playback}"
+
+
 def render_side_widget(widget: str, now: datetime) -> bytes:
     from PIL import Image, ImageDraw, ImageFont
     image = Image.new("RGB", (80, 80), "#16232b")
@@ -240,7 +284,11 @@ def render_side_widget(widget: str, now: datetime) -> bytes:
         font = ImageFont.truetype("DejaVuSans-Bold.ttf", 16)
     except OSError:
         font = ImageFont.load_default()
-    value = memory_usage() if widget == "Memory" else now.strftime("%H:%M" if widget == "Clock" else "%d %b")
+    values = {"Memory": memory_usage, "CPU": cpu_status, "Audio": audio_status}
+    if widget in values:
+        value = values[widget]()
+    else:
+        value = now.strftime("%H:%M" if widget == "Clock" else "%d %b")
     draw.text((40, 40), value, font=font, fill="white", anchor="mm")
     image = image.transpose(Image.Transpose.ROTATE_90)
     output = BytesIO()
@@ -273,6 +321,14 @@ def _launch_profile_action(profile_path: Path, position: str, entry: dict[str, A
             temporary_path.unlink(missing_ok=True)
         return
     command = entry.get("command")
+    actions = entry.get("actions")
+    if actions:
+        for action in actions:
+            arguments = shlex.split(action)
+            if arguments:
+                subprocess.Popen(arguments, cwd=profile_path.parent)
+        print(f"Launched configured action sequence for {position}.", flush=True)
+        return
     if not command:
         return
     arguments = shlex.split(command)
@@ -593,4 +649,9 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+
+
+
 

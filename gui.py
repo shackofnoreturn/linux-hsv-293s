@@ -41,7 +41,7 @@ ACTION_CATEGORIES = {
     "Audio": ["Volume up", "Volume down", "Mute audio", "Mute microphone"],
     "Applications": ["Open browser", "Open website...", "Open application...", "Open files", "Open terminal"],
     "System": ["Lock screen"],
-    "Other": ["None", "Switch profile...", "Custom command"],
+    "Other": ["None", "Switch profile...", "Action sequence...", "Custom command"],
 }
 PRESET_ACTIONS.update({
     "Open files": "xdg-open ~",
@@ -53,6 +53,7 @@ PRESET_ACTIONS.update({
     "Open website...": None,
     "Open application...": None,
     "Switch profile...": None,
+    "Action sequence...": None,
 })
 PRESET_ACTIONS["Open files"] = "xdg-open " + shlex.quote(str(Path.home()))
 
@@ -145,6 +146,11 @@ def save_profile(path: Path, profile: dict) -> None:
             if not source.is_file():
                 raise ValueError(f"Image for key {position} not found: {source}")
         keys[position] = {"label": entry.get("label", ""), "image": image, "command": command}
+        if entry.get("actions"):
+            actions = entry["actions"]
+            if not isinstance(actions, list) or not actions or any(not isinstance(action, str) or not shlex.split(action) for action in actions):
+                raise ValueError(f"Invalid action sequence for key {position}")
+            keys[position]["actions"] = actions
         if entry.get("switch_profile"):
             keys[position]["switch_profile"] = entry["switch_profile"]
 
@@ -226,10 +232,10 @@ def import_profile(archive_path: Path, destination: Path) -> dict:
         return profile
 
 
-def diagnostics() -> dict:
+def diagnostics(input_capture: Path | None = None) -> dict:
     device = discover_device(VENDOR_ID, PRODUCT_ID)
     interface = _find_vendor_interface(device) if device else None
-    return {
+    result = {
         "platform": platform.system(),
         "kernel": platform.release(),
         "python": platform.python_version(),
@@ -238,6 +244,9 @@ def diagnostics() -> dict:
         "vendor_interface_readable_writable": bool(interface and os.access(interface["hidraw"][0]["path"], os.R_OK | os.W_OK)),
         "tools": {name: shutil.which(name) is not None for name in ("playerctl", "wpctl", "xdg-open", "xdg-terminal-exec")},
     }
+    if input_capture is not None:
+        result["input_capture"] = json.loads(input_capture.read_text(encoding="utf-8"))
+    return result
 
 
 class ProfileEditor:
@@ -268,6 +277,7 @@ class ProfileEditor:
         self.label = tk.StringVar()
         self.command = tk.StringVar()
         self.switch_target = None
+        self.action_sequence = None
         self.action = tk.StringVar(value="None")
         self.action_category = tk.StringVar(value="Other")
         self.image = tk.StringVar()
@@ -315,7 +325,7 @@ class ProfileEditor:
                 button.grid(row=row, column=column, sticky="nsew", padx=3, pady=3)
                 self.buttons[position] = button
             side = ttk.Combobox(deck, textvariable=self.side_widgets[row],
-                                values=("Off", "Clock", "Date", "Memory"), state="readonly", width=8)
+                                values=("Off", "Clock", "Date", "Memory", "CPU", "Audio"), state="readonly", width=8)
             side.grid(row=row, column=5, padx=(12, 3), pady=3)
 
         panel = ttk.Frame(content)
@@ -372,8 +382,13 @@ class ProfileEditor:
         path = filedialog.asksaveasfilename(parent=self.root, defaultextension=".json", filetypes=[("Diagnostics", "*.json")])
         if path:
             try:
-                Path(path).write_text(json.dumps(diagnostics(), indent=2) + "\n", encoding="utf-8")
-            except OSError as error:
+                capture = None
+                if messagebox.askyesno("Include input capture?", "Include a previously saved HID input capture? It may contain device serials and raw input data.", parent=self.root):
+                    capture_path = filedialog.askopenfilename(parent=self.root, filetypes=[("Input capture", "*.json")])
+                    if capture_path:
+                        capture = Path(capture_path)
+                Path(path).write_text(json.dumps(diagnostics(capture), indent=2) + "\n", encoding="utf-8")
+            except (OSError, ValueError, json.JSONDecodeError) as error:
                 messagebox.showerror("Diagnostics failed", str(error), parent=self.root)
 
     def export_profile(self):
@@ -483,7 +498,25 @@ class ProfileEditor:
             self.command_entry.config(state="disabled")
             self.schedule_save()
             return
+        if self.action.get() == "Action sequence...":
+            raw = simpledialog.askstring("Action sequence", "Commands separated by ||:", parent=self.root)
+            actions = [item.strip() for item in raw.split("||")] if raw else []
+            try:
+                if not actions or any(not shlex.split(action) for action in actions):
+                    raise ValueError
+            except ValueError:
+                self.load_selection()
+                if raw:
+                    messagebox.showerror("Invalid action sequence", "Enter one or more non-empty commands separated by ||.", parent=self.root)
+                return
+            self.action_sequence = actions
+            self.switch_target = None
+            self.command.set("")
+            self.command_entry.config(state="disabled")
+            self.schedule_save()
+            return
         self.switch_target = None
+        self.action_sequence = None
         if self.action.get() == "Open application...":
             path = filedialog.askopenfilename(parent=self.root, title="Choose an application", initialdir="/usr/bin")
             if not path:
@@ -523,6 +556,9 @@ class ProfileEditor:
                  "command": self.command.get() or None}
         if self.switch_target:
             entry["switch_profile"] = self.switch_target
+        if self.action_sequence:
+            entry["command"] = None
+            entry["actions"] = self.action_sequence
         if any(entry.values()):
             self.profile["keys"][self.position] = entry
         else:
@@ -533,12 +569,13 @@ class ProfileEditor:
         self.loading = True
         entry = self.profile["keys"].get(self.position, {})
         self.switch_target = entry.get("switch_profile")
+        self.action_sequence = entry.get("actions")
         self.heading.config(text=f"Key {self.position}")
         self.label.set(entry.get("label") or "")
         self.image.set(entry.get("image") or "")
         self.command.set(entry.get("command") or "")
         command = self.command.get()
-        self.action.set("Switch profile..." if self.switch_target else next((name for name, value in PRESET_ACTIONS.items() if value == command), "Custom command"))
+        self.action.set("Switch profile..." if self.switch_target else "Action sequence..." if self.action_sequence else next((name for name, value in PRESET_ACTIONS.items() if value == command), "Custom command"))
         category = next(name for name, actions in ACTION_CATEGORIES.items() if self.action.get() in actions)
         self.action_category.set(category)
         self.action_menu.config(values=ACTION_CATEGORIES[category])
@@ -776,4 +813,9 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+
+
+
 

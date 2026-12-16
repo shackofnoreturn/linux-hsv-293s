@@ -22,7 +22,28 @@ The app starts the device automatically. Select a key to choose a built-in or cu
 
 Choose **New profile** to create a separate layout, and switch between profiles using the dropdown. Keep the app open to use key actions. The optional **Clear screens before starting** setting erases all key images before applying the profile.
 
+Side displays can show Clock, Date, Memory, CPU load, or combined audio mute and playback status. The action picker also supports sequences of commands separated by `||`; each command is parsed as argv-style input and launched without a shell.
+
 The three selectors beside the key grid configure side-display clock, date and memory widgets. To switch layouts from the deck, assign **Other → Switch profile** to a key and enter an existing profile name. Use **Export** and **Import** to move a profile and its images between computers. Imported profiles can run commands, so only import profiles you trust.
 
 Custom commands run with your user account. Only use commands and profiles you trust.
+
+Diagnostics exports exclude serial numbers, profiles, commands, and input captures by default. The diagnostics dialog can explicitly include a previously saved input capture when sharing that raw device data is intended. Installation also registers the app for desktop-session autostart.
+
+## Local feature helpers
+
+The installed `features.py` module provides the remaining local feature ideas without requiring extra services. Use it for timers, Pomodoro sessions, stopwatches, world clocks, calendar JSON, configured weather endpoints, quotes, dice, choices, coins, bingo, scores, habits, snippets, opt-in clipboard history, bookmarks, slideshows, animation frames, palettes, and network reachability. For example:
+
+```sh
+python3 ~/.local/share/mbox-streamdeck/features.py timer focus 1500 --kind pomodoro
+python3 ~/.local/share/mbox-streamdeck/features.py timer-status focus
+python3 ~/.local/share/mbox-streamdeck/features.py random dice
+```
+
+Inputs that can contain private data are explicit local files or opt-in commands; no public endpoint or clipboard capture is enabled by default.
+
+
+
+
+
 

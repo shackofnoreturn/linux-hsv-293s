@@ -57,6 +57,14 @@ class GraphicalEditorTests(unittest.TestCase):
         self.assertNotIn("private-serial", json.dumps(result))
         self.assertNotIn("command", json.dumps(result))
 
+    def test_diagnostics_can_opt_in_to_input_capture(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            capture = Path(temporary_directory) / "capture.json"
+            capture.write_text(json.dumps({"device": {"serial": "opt-in"}, "sessions": []}), encoding="utf-8")
+            with patch.object(gui, "discover_device", return_value=None):
+                result = gui.diagnostics(capture)
+        self.assertEqual(result["input_capture"]["device"]["serial"], "opt-in")
+
     def test_profile_archive_round_trip_and_rejects_traversal(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)
@@ -343,4 +351,9 @@ class GraphicalEditorTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+
+
 

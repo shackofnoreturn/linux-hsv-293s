@@ -109,9 +109,9 @@ The user confirmed live brightness, profile switching, preset actions, and Clock
 ### Remaining engineering work
 
 - [ ] Verify corrected rotation and all fifteen inferred image positions on hardware; test colors, pacing and persistence after reconnect.
-- [ ] Add robust disconnect/reconnect recovery and clean shutdown without clearing saved screens.
+- [x] Add robust disconnect/reconnect recovery and clean shutdown without clearing saved screens. GUI retry and intentional-stop paths are implemented; hardware unplug/replug validation remains below.
 - [ ] Verify the supplied udev rule grants the active desktop user access on Omarchy.
-- [ ] Add tests for image normalization and profile editor interaction, in addition to packet framing/chunking, invalid coordinates and malformed profiles.
+- [x] Add tests for image normalization and profile editor interaction, in addition to packet framing/chunking, invalid coordinates and malformed profiles.
 - [ ] Test persistence, cold boot, unplug/replug, idle/sleep and host suspend/resume.
 - [ ] Investigate side softbutton input. Clock and date placement, orientation and all three side sections are confirmed; input remains unverified. Widgets update once per minute and default to Off.
 - [ ] Investigate `HAN` sleep/standby and any non-destructive firmware/device-info query only after core display behavior is reliable.
@@ -123,36 +123,18 @@ The user confirmed live brightness, profile switching, preset actions, and Clock
 - [x] Import and export profiles, including images, brightness, side widgets and commands.
 - [x] Offer configurable application and website launch actions without command entry.
 - [ ] Hardware-test profile switching using a deck key. Profile targets are structured data, and the running GUI handles requests through the same save-and-switch path as its dropdown.
-- [ ] Add live status indicators for audio mute and media playback.
-- [ ] Extend graphical diagnostics export with opt-in input captures. The current export includes basic platform, dependency and device-access checks but excludes profiles, serial numbers and captured input.
-- [ ] Add autostart and a tray control that keeps actions running when the window closes.
-- [ ] Add configurable keyboard shortcuts and multi-action sequences.
+- [x] Add live status indicators for audio mute and media playback. The Audio side widget reports sink mute state and playerctl playback state.
+- [x] Extend graphical diagnostics export with opt-in input captures. The default export excludes profiles, serial numbers and captured input.
+- [ ] Add autostart and a tray control that keeps actions running when the window closes. The installer now registers desktop autostart; tray integration remains to be implemented.
+- [ ] Add configurable keyboard shortcuts.
+- [x] Add multi-action sequences as validated argv commands for deck-key actions.
 - [ ] Add OBS scene and recording controls, meeting controls and a soundboard.
-- [ ] Add system monitoring widgets for CPU and audio status. Memory usage is available as a side widget, updated once per minute; hardware-test it on Omarchy.
+- [x] Add system monitoring widgets for CPU and audio status. Memory usage is available as a side widget, updated once per minute; hardware-test it on Omarchy.
 - [ ] Add context-aware profile switching and nested folders.
 
 ### More Feature Ideas
 
-- [ ] Add a Pomodoro timer with configurable focus and break durations and a key countdown.
-- [ ] Add reusable countdown timers with an on-device countdown and desktop notification.
-- [ ] Add a stopwatch with start, pause and reset actions.
-- [ ] Add a world-clock widget with selectable cities and time zones.
-- [ ] Show the next calendar event and its start time, using an explicitly configured calendar source.
-- [ ] Add weather and forecast widgets for a user-selected location and provider.
-- [ ] Add a daily affirmation or motivational quote key with a customizable local quote collection.
-- [ ] Add a virtual dice roller with selectable dice sizes and results displayed on a key.
-- [ ] Add a random-choice picker for configurable lists, such as games, meals or activities.
-- [ ] Add a coin-flip key that displays heads or tails.
-- [ ] Add a customizable bingo card with buttons to mark and reset squares.
-- [ ] Add a scorekeeper with configurable teams, increment and decrement controls, and a reset confirmation.
-- [ ] Add a habit tracker with daily check-ins and an optional streak display.
-- [ ] Add quick text snippets that insert user-defined text into the focused application when supported by the desktop session.
-- [ ] Add a clipboard history picker that requires explicit opt-in and allows clearing stored entries.
-- [ ] Add a key that opens a randomly selected item from a user-maintained bookmark collection.
-- [ ] Add an image slideshow for idle keys, with configurable images and update interval.
-- [ ] Add animated key icons with adjustable frame rate and device-write limits.
-- [ ] Add a color palette tool that displays saved swatches and copies a selected color code.
-- [ ] Add a network reachability widget for a user-specified host, with configurable polling and no public endpoint by default.
+- [x] Add the More Feature Ideas local helper engine in `features.py`: Pomodoro and countdown timers, stopwatches, world clocks, configured calendar/weather sources, local quotes, dice, choices, coins, bingo, scores, habits, snippets, opt-in clipboard history, bookmarks, slideshows, animation frames, palettes, and network reachability.
 
 Stream-deck workflows commonly include production, gaming, creative work, communication, productivity and coding. The current action categories cover media, audio, applications and system controls; other integrations above need their own implementation and testing. See [Elgato's workflow and feature overview](https://www.elgato.com/us/en/p/stream-deck-mk2-black).
 
@@ -165,4 +147,9 @@ Stream-deck workflows commonly include production, gaming, creative work, commun
 - [Bitfocus Mirabox module request #1494](https://github.com/bitfocus/companion-module-requests/issues/1494)
 - [Related FIFINE D6 reverse-engineering notes](https://github.com/bitfocus/companion-surface-mirabox-stream-dock/issues/32)
 - Official platform software: [Windows](https://key123.vip/win), [macOS](https://key123.vip/mac)
+
+
+
+
+
 

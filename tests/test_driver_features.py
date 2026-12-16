@@ -4,18 +4,58 @@ import os
 import tempfile
 import unittest
 from datetime import datetime
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
+
+from PIL import Image
 
 import driver
 
 
 class DriverFeatureTests(unittest.TestCase):
+    def test_input_parser_decodes_known_keys_and_ignores_malformed_states(self):
+        report = b"noise" + driver.ACK_PREFIX + bytes([0x0D, 0x01]) + driver.ACK_PREFIX + bytes([0xFF, 0x02])
+
+        self.assertEqual(
+            driver.parse_input_report(report),
+            [driver.KeyEvent(0x0D, 1, 1, True)],
+        )
+
+    def test_encode_key_image_normalizes_geometry_and_format(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            path = Path(temporary_directory) / "wide.png"
+            Image.new("RGBA", (240, 120), (255, 0, 0, 128)).save(path)
+
+            encoded = driver.encode_key_image(path)
+
+        with Image.open(BytesIO(encoded)) as image:
+            self.assertEqual(image.size, (driver.KEY_IMAGE_WIDTH, driver.KEY_IMAGE_HEIGHT))
+            self.assertEqual(image.format, "JPEG")
+            self.assertEqual(image.mode, "RGB")
+
+    def test_packet_builders_reject_invalid_image_ids_and_empty_data(self):
+        with self.assertRaises(ValueError):
+            driver.build_bat_report(b"jpeg", 0)
+        with self.assertRaises(ValueError):
+            driver.build_bat_report(b"", 1)
+        with self.assertRaises(ValueError):
+            driver.build_clear_report(19)
+
     def test_memory_widget_reports_usage_and_missing_data(self):
         with patch.object(Path, "read_text", return_value="MemTotal: 1000 kB\nMemAvailable: 350 kB\n"):
             self.assertEqual(driver.memory_usage(), "RAM 65%")
         with patch.object(Path, "read_text", side_effect=OSError("unavailable")):
             self.assertEqual(driver.memory_usage(), "RAM --")
+
+    def test_cpu_and_audio_widgets_report_mocked_status(self):
+        with patch.object(driver.os, "getloadavg", create=True, return_value=(1.25, 0.5, 0.25)):
+            self.assertEqual(driver.cpu_status(), "CPU 1.25")
+        with patch.object(driver.subprocess, "run", side_effect=[
+            type("Result", (), {"stdout": "Volume: 0.50 [MUTED]"})(),
+            type("Result", (), {"stdout": "Playing\n"})(),
+        ]):
+            self.assertEqual(driver.audio_status(), "M P")
 
     def test_profile_switch_target_validation(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -24,6 +64,18 @@ class DriverFeatureTests(unittest.TestCase):
                 path.write_text(json.dumps({"version": 1, "keys": {"1-1": entry}}), encoding="utf-8")
                 with self.assertRaises(ValueError):
                     driver.load_profile(path)
+
+    def test_action_sequence_validation_and_launch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "profile.json"
+            path.write_text(json.dumps({"version": 1, "keys": {"1-1": {"actions": ["notify-send one", "notify-send 'two words'"]}}}), encoding="utf-8")
+            profile = driver.load_profile(path)
+            with patch.object(driver.subprocess, "Popen") as launch:
+                driver._launch_profile_action(path, "1-1", profile["keys"]["1-1"])
+            self.assertEqual([call.args[0] for call in launch.call_args_list], [["notify-send", "one"], ["notify-send", "two words"]])
+            path.write_text(json.dumps({"version": 1, "keys": {"1-1": {"actions": ["'unterminated"]}}}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                driver.load_profile(path)
 
     def test_listener_reports_device_removal(self):
         with patch.object(driver.select, "select", return_value=([42], [], [])), patch.object(driver.os, "read", side_effect=OSError(errno.EIO, "I/O error")):
@@ -188,4 +240,9 @@ class DriverFeatureTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+
+
 
