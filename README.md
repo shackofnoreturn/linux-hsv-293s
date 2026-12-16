@@ -104,7 +104,7 @@ The unit in the captures identifies as `HOTSPOTEKUSB HID DEMO`, VID/PID `6603:10
 - [x] All 15 physical key positions and their key IDs, captured as one down/up pair per key.
 - [x] A host initialization sequence containing `DIS`, `LIG 100`, `CLE all`, and `STP` visibly clears the key screens. `CONNECT` was sent periodically during the successful full-key capture.
 - [x] The capture tool records labeled input bytes and preserves reports already queued when a capture window begins.
-- [x] The persistent command-line listener was run successfully on Omarchy with the explicit initialize option; the `CONNECT` heartbeat ran and all 15 keys generated down/up events.
+- [x] `driver.py listen --initialize` was run successfully on Omarchy: startup worked, `CONNECT` heartbeats continued, and all 15 keys emitted both down and up events through the driver.
 - [x] The listener defaults to read-only access and makes image-clearing initialization explicit.
 
 ### Core driver targets
