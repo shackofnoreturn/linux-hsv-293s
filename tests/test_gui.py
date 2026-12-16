@@ -3,6 +3,7 @@ import os
 import subprocess
 import tempfile
 import unittest
+import zipfile
 from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
@@ -19,6 +20,36 @@ import driver
 
 @unittest.skipIf(tk is None, "Tk and Pillow are required")
 class GraphicalEditorTests(unittest.TestCase):
+    def test_diagnostics_do_not_export_serial_or_commands(self):
+        device = {"serial": "private-serial", "interfaces": []}
+        with patch.object(gui, "discover_device", return_value=device), patch.object(gui, "_find_vendor_interface", return_value=None):
+            result = gui.diagnostics()
+        self.assertTrue(result["device_detected"])
+        self.assertNotIn("private-serial", json.dumps(result))
+        self.assertNotIn("command", json.dumps(result))
+
+    def test_profile_archive_round_trip_and_rejects_traversal(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            image = root / "source.png"
+            Image.new("RGB", (20, 20), "red").save(image)
+            source = root / "source.json"
+            profile = {"version": 1, "brightness": 45, "keys": {"1-1": {"label": "Mic", "image": str(image), "command": "playerctl next"}}, "side_widgets": ["Clock", "Off", "Date"]}
+            gui.save_profile(source, profile)
+            archive = root / "profile.zip"
+            gui.export_profile(archive, source)
+            destination = root / "imported" / "config.json"
+            imported = gui.import_profile(archive, destination)
+            self.assertEqual(imported["keys"]["1-1"]["command"], "playerctl next")
+            self.assertEqual(imported["side_widgets"], ["Clock", "Off", "Date"])
+            self.assertTrue((destination.parent / imported["keys"]["1-1"]["image"]).is_file())
+            with zipfile.ZipFile(archive, "w") as malicious:
+                malicious.writestr("profile.json", json.dumps({"version": 1, "keys": {"1-1": {"image": "images/1-1/../../outside.png"}}}))
+                malicious.writestr("images/1-1/../../outside.png", b"bad")
+            with self.assertRaises(ValueError):
+                gui.import_profile(archive, root / "other.json")
+            self.assertFalse((root / "outside.png").exists())
+
     def test_desktop_color_scheme_is_respected(self):
         with patch.object(gui.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, stdout="(<uint32 1>,)")):
             self.assertTrue(gui.dark_mode())
@@ -102,6 +133,78 @@ class GraphicalEditorTests(unittest.TestCase):
         with patch.object(gui.messagebox, "showerror") as error:
             editor.check_process()
         error.assert_not_called()
+
+    def test_disconnect_schedules_reconnect_and_stop_cancels_it(self):
+        from unittest.mock import Mock
+        editor = gui.ProfileEditor.__new__(gui.ProfileEditor)
+        editor.root = Mock()
+        editor.root.after.return_value = "retry"
+        editor.process = Mock()
+        editor.process.poll.return_value = 1
+        editor.error_log = tempfile.TemporaryFile(mode="w+t", encoding="utf-8")
+        editor.error_log.write("USB device was not found.")
+        editor.start_button = Mock()
+        editor.stop_button = Mock()
+        editor.status = Mock()
+        editor.stopping = False
+        editor.reconnect_timer = None
+        with patch.object(gui.messagebox, "showerror") as error:
+            editor.check_process()
+        error.assert_not_called()
+        self.assertEqual(editor.reconnect_timer, "retry")
+        editor.stop()
+        editor.root.after_cancel.assert_called_once_with("retry")
+        self.assertIsNone(editor.reconnect_timer)
+
+    def test_stop_after_disconnect_does_not_schedule_retry(self):
+        from unittest.mock import Mock
+        editor = gui.ProfileEditor.__new__(gui.ProfileEditor)
+        editor.root = Mock()
+        editor.process = Mock()
+        editor.process.poll.return_value = 1
+        editor.error_log = tempfile.TemporaryFile(mode="w+t", encoding="utf-8")
+        editor.error_log.write("Device disconnected")
+        editor.start_button = Mock()
+        editor.stop_button = Mock()
+        editor.status = Mock()
+        editor.stopping = False
+        editor.reconnect_timer = None
+        editor.stop()
+        with patch.object(gui.messagebox, "showerror") as error:
+            editor.check_process()
+        error.assert_not_called()
+        editor.root.after.assert_not_called()
+
+    def test_application_picker_quotes_executable_path(self):
+        from unittest.mock import Mock
+        editor = gui.ProfileEditor.__new__(gui.ProfileEditor)
+        editor.action = Mock()
+        editor.action.get.return_value = "Open application..."
+        editor.command = Mock()
+        editor.command_entry = Mock()
+        editor.root = Mock()
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            executable = Path(temporary_directory) / "my program"
+            executable.write_text("test", encoding="utf-8")
+            with patch.object(gui.filedialog, "askopenfilename", return_value=str(executable)), patch.object(gui.os, "access", return_value=True):
+                editor.action_selected()
+            self.assertEqual(gui.shlex.split(editor.command.set.call_args.args[0]), [str(executable)])
+
+    def test_builtin_picker_centers_on_parent(self):
+        try:
+            root = tk.Tk()
+        except tk.TclError as error:
+            self.skipTest(f"No graphical session: {error}")
+        self.addCleanup(root.destroy)
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root.geometry("900x600+100+100")
+            editor = gui.ProfileEditor(root, Path(temporary_directory) / "config.json", gui._default_profile())
+            root.update()
+            editor.choose_builtin()
+            root.update()
+            dialog = next(child for child in root.winfo_children() if isinstance(child, tk.Toplevel))
+            self.assertLessEqual(abs((dialog.winfo_x() + dialog.winfo_width() / 2) - (root.winfo_rootx() + root.winfo_width() / 2)), 5)
+            self.assertLessEqual(abs((dialog.winfo_y() + dialog.winfo_height() / 2) - (root.winfo_rooty() + root.winfo_height() / 2)), 5)
 
     def test_image_is_rotated_counterclockwise_before_upload(self):
         with tempfile.TemporaryDirectory() as temporary_directory:

@@ -1,4 +1,5 @@
 import json
+import errno
 import os
 import tempfile
 import unittest
@@ -10,6 +11,11 @@ import driver
 
 
 class DriverFeatureTests(unittest.TestCase):
+    def test_listener_reports_device_removal(self):
+        with patch.object(driver.select, "select", return_value=([42], [], [])), patch.object(driver.os, "read", side_effect=OSError(errno.EIO, "I/O error")):
+            with self.assertRaisesRegex(OSError, "Device disconnected"):
+                driver.listen(42)
+
     def test_side_widgets_are_opt_in_and_use_documented_ids(self):
         now = datetime(2026, 12, 16, 12, 34)
         with patch.object(driver, "render_side_widget", return_value=b"jpeg"), patch.object(driver, "set_key_image") as upload, patch.object(driver, "_write_all") as write:

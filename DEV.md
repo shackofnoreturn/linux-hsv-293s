@@ -93,7 +93,7 @@ The previous mapping sent image IDs 11, 6 and 12 for coordinates 1-1, 2-1 and 1-
 
 The GUI saves named profiles and atomically updates the active profile after edits. The running listener watches for profile changes and applies only changed brightness and key images, clearing removed images individually. Heartbeat writes are serialized with updates. Preset actions use `playerctl`, `wpctl` and `xdg-open`; custom commands remain argv-only.
 
-The user confirmed live brightness, profile switching and preset actions work on Omarchy. Clock and date widgets for the side display use related-model assumptions and need physical testing.
+The user confirmed live brightness, profile switching, preset actions, and Clock and Date widgets on all three side sections work on Omarchy.
 
 ## Feature Roadmap
 
@@ -113,18 +113,18 @@ The user confirmed live brightness, profile switching and preset actions work on
 - [ ] Verify the supplied udev rule grants the active desktop user access on Omarchy.
 - [ ] Add tests for image normalization and profile editor interaction, in addition to packet framing/chunking, invalid coordinates and malformed profiles.
 - [ ] Test persistence, cold boot, unplug/replug, idle/sleep and host suspend/resume.
-- [ ] Hardware-test the three opt-in side-display widgets. The user confirms the vertical strip exists; a related HSV-293S reference specifies three 80x80 displays at IDs `0x10`–`0x12`. This unit's side IDs, section order, dimensions, orientation and softbutton input remain unverified. Clock and date widgets update once per minute; all sections default to Off.
+- [ ] Investigate side softbutton input. Clock and date placement, orientation and all three side sections are confirmed; input remains unverified. Widgets update once per minute and default to Off.
 - [ ] Investigate `HAN` sleep/standby and any non-destructive firmware/device-info query only after core display behavior is reliable.
 - [ ] Do not implement rotary encoders, RGB rings, vibration or firmware update without evidence this unit has them. The right-side display is present; its touch or button input remains unverified.
 
 ### Potential Features
 
-- [ ] Automatically reconnect after unplugging the device or resuming from sleep.
-- [ ] Import and export complete profiles, including images.
-- [ ] Offer configurable application and website launch actions without command entry.
+- [ ] Hardware-test automatic reconnect after unplugging the device or resuming from sleep. The GUI retries detected disconnects without repeating clear-all initialization.
+- [x] Import and export profiles, including images, brightness, side widgets and commands.
+- [x] Offer configurable application and website launch actions without command entry.
 - [ ] Switch profiles using a deck key.
 - [ ] Add live status indicators for audio mute and media playback.
-- [ ] Provide graphical troubleshooting and diagnostics export.
+- [ ] Extend graphical diagnostics export with opt-in input captures. The current export includes basic platform, dependency and device-access checks but excludes profiles, serial numbers and captured input.
 - [ ] Add autostart and a tray control that keeps actions running when the window closes.
 - [ ] Add configurable keyboard shortcuts and multi-action sequences.
 - [ ] Add OBS scene and recording controls, meeting controls and a soundboard.

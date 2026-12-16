@@ -6,12 +6,14 @@ import argparse
 import hashlib
 import json
 import os
+import platform
 from pathlib import Path
 import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from urllib.parse import urlsplit
@@ -19,7 +21,7 @@ from urllib.parse import urlsplit
 from PIL import Image, ImageOps, ImageTk
 
 from configure import _default_profile, _read_profile
-from driver import load_profile
+from driver import PRODUCT_ID, VENDOR_ID, _find_vendor_interface, discover_device, load_profile
 
 PRESET_ACTIONS = {
     "None": "",
@@ -37,7 +39,7 @@ PRESET_ACTIONS = {
 ACTION_CATEGORIES = {
     "Media": ["Play / pause", "Next track", "Previous track", "Stop playback", "Play", "Pause"],
     "Audio": ["Volume up", "Volume down", "Mute audio", "Mute microphone"],
-    "Applications": ["Open browser", "Open website...", "Open files", "Open terminal"],
+    "Applications": ["Open browser", "Open website...", "Open application...", "Open files", "Open terminal"],
     "System": ["Lock screen"],
     "Other": ["None", "Custom command"],
 }
@@ -49,6 +51,7 @@ PRESET_ACTIONS.update({
     "Play": "playerctl play",
     "Pause": "playerctl pause",
     "Open website...": None,
+    "Open application...": None,
 })
 PRESET_ACTIONS["Open files"] = "xdg-open " + shlex.quote(str(Path.home()))
 
@@ -173,6 +176,67 @@ def save_profile(path: Path, profile: dict) -> None:
     profile.update(load_profile(path))
 
 
+def export_profile(archive_path: Path, profile_path: Path) -> None:
+    profile = load_profile(profile_path)
+    with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for position, entry in profile["keys"].items():
+            if not entry["image"]:
+                continue
+            image = Path(entry["image"]).expanduser()
+            if not image.is_absolute():
+                image = profile_path.parent / image
+            if not image.is_file() or image.stat().st_size > 10 * 1024 * 1024:
+                raise ValueError(f"Invalid or oversized image for {position}")
+            member = f"images/{position}{image.suffix.lower()}"
+            archive.write(image, member)
+            entry["image"] = member
+        archive.writestr("profile.json", json.dumps(profile, indent=2))
+
+
+def import_profile(archive_path: Path, destination: Path) -> dict:
+    with zipfile.ZipFile(archive_path) as archive, tempfile.TemporaryDirectory() as temporary_directory:
+        infos = archive.infolist()
+        names = [entry.filename for entry in infos]
+        if len(infos) > 16 or len(names) != len(set(names)) or sum(entry.file_size for entry in infos) > 50 * 1024 * 1024:
+            raise ValueError("Invalid or oversized profile archive")
+        if "profile.json" not in names or archive.getinfo("profile.json").file_size > 1024 * 1024:
+            raise ValueError("Archive must contain a profile.json file")
+        temporary = Path(temporary_directory)
+        data = json.loads(archive.read("profile.json"))
+        (temporary / "profile.json").write_text(json.dumps(data), encoding="utf-8")
+        profile = load_profile(temporary / "profile.json")
+        for position, entry in profile["keys"].items():
+            member = entry["image"]
+            if not member:
+                continue
+            if not isinstance(member, str) or not member.startswith(f"images/{position}.") or "/" in member[len("images/"):] or "\\" in member or member not in names:
+                raise ValueError(f"Invalid image entry for {position}")
+            info = archive.getinfo(member)
+            if info.file_size > 10 * 1024 * 1024:
+                raise ValueError(f"Image too large for {position}")
+            image_path = temporary / Path(member).name
+            image_path.write_bytes(archive.read(info))
+            with Image.open(image_path) as image:
+                image.verify()
+            entry["image"] = str(image_path)
+        save_profile(destination, profile)
+        return profile
+
+
+def diagnostics() -> dict:
+    device = discover_device(VENDOR_ID, PRODUCT_ID)
+    interface = _find_vendor_interface(device) if device else None
+    return {
+        "platform": platform.system(),
+        "kernel": platform.release(),
+        "python": platform.python_version(),
+        "device_detected": device is not None,
+        "vendor_interface_detected": interface is not None,
+        "vendor_interface_readable_writable": bool(interface and os.access(interface["hidraw"][0]["path"], os.R_OK | os.W_OK)),
+        "tools": {name: shutil.which(name) is not None for name in ("playerctl", "wpctl", "xdg-open", "xdg-terminal-exec")},
+    }
+
+
 class ProfileEditor:
     def __init__(self, root: tk.Tk, path: Path, profile: dict):
         self.root, self.path, self.profile = root, path, profile
@@ -193,6 +257,7 @@ class ProfileEditor:
         self.position = "1-1"
         self.process = None
         self.stopping = False
+        self.reconnect_timer = None
         self.error_log = None
         self.photos = {}
         self.empty_photo = tk.PhotoImage(width=52, height=52)
@@ -219,6 +284,9 @@ class ProfileEditor:
         self.profile_menu.pack(side="left", padx=(24, 6))
         self.profile_menu.bind("<<ComboboxSelected>>", self.switch_profile)
         ttk.Button(header, text="New profile", command=self.new_profile).pack(side="left")
+        ttk.Button(header, text="Import", command=self.import_profile).pack(side="left", padx=(6, 0))
+        ttk.Button(header, text="Export", command=self.export_profile).pack(side="left", padx=(6, 0))
+        ttk.Button(header, text="Diagnostics", command=self.export_diagnostics).pack(side="left", padx=(6, 0))
         self.refresh_profiles()
 
         content = ttk.Frame(root, padding=(20, 0, 20, 12))
@@ -296,6 +364,46 @@ class ProfileEditor:
     def profile_file(self, name):
         return self.active_path.parent / f"profile-{name}.json"
 
+    def export_diagnostics(self):
+        path = filedialog.asksaveasfilename(parent=self.root, defaultextension=".json", filetypes=[("Diagnostics", "*.json")])
+        if path:
+            try:
+                Path(path).write_text(json.dumps(diagnostics(), indent=2) + "\n", encoding="utf-8")
+            except OSError as error:
+                messagebox.showerror("Diagnostics failed", str(error), parent=self.root)
+
+    def export_profile(self):
+        if not self.save():
+            return
+        path = filedialog.asksaveasfilename(parent=self.root, defaultextension=".zip", filetypes=[("Profile archive", "*.zip")])
+        if path:
+            try:
+                export_profile(Path(path), self.profile_file(self.current_profile_name))
+            except (OSError, ValueError, zipfile.BadZipFile) as error:
+                messagebox.showerror("Export failed", str(error), parent=self.root)
+
+    def import_profile(self):
+        path = filedialog.askopenfilename(parent=self.root, filetypes=[("Profile archive", "*.zip")])
+        if not path:
+            return
+        name = simpledialog.askstring("Import profile", "New profile name:", parent=self.root)
+        if not name:
+            return
+        name = name.strip()
+        if not name or not all(character.isalnum() or character in " -_" for character in name) or name == "Default" or self.profile_file(name).exists():
+            messagebox.showerror("Invalid profile", "Choose a unique profile name.", parent=self.root)
+            return
+        if not messagebox.askyesno("Import profile", "Profiles can contain commands that run when keys are pressed. Import only profiles you trust. Continue?", parent=self.root):
+            return
+        try:
+            import_profile(Path(path), self.profile_file(name))
+        except (OSError, ValueError, KeyError, zipfile.BadZipFile) as error:
+            messagebox.showerror("Import failed", str(error), parent=self.root)
+            return
+        self.refresh_profiles()
+        self.profile_name.set(name)
+        self.switch_profile()
+
     def refresh_profiles(self):
         names = {"Default"}
         names.update(path.stem.removeprefix("profile-") for path in self.active_path.parent.glob("profile-*.json"))
@@ -358,6 +466,18 @@ class ProfileEditor:
         self.save(interactive=False)
 
     def action_selected(self, event=None):
+        if self.action.get() == "Open application...":
+            path = filedialog.askopenfilename(parent=self.root, title="Choose an application", initialdir="/usr/bin")
+            if not path:
+                self.load_selection()
+                return
+            if not Path(path).is_file() or not os.access(path, os.X_OK):
+                messagebox.showerror("Invalid application", "Select an executable file.", parent=self.root)
+                self.load_selection()
+                return
+            self.command.set(shlex.quote(path))
+            self.command_entry.config(state="disabled")
+            return
         if self.action.get() == "Open website...":
             address = simpledialog.askstring("Open website", "Website URL:", parent=self.root)
             parsed = urlsplit(address.strip()) if address else None
@@ -434,6 +554,7 @@ class ProfileEditor:
 
     def choose_builtin(self):
         dialog = tk.Toplevel(self.root)
+        dialog.withdraw()
         dialog.title("Choose an icon")
         dialog.transient(self.root)
         dialog.configure(bg=self.colors["background"])
@@ -457,6 +578,12 @@ class ProfileEditor:
                     self.refresh_grid()
                     dialog.destroy()
                 ttk.Button(frame, image=photo, text=name.replace("-", " ").title(), compound="top", command=select_icon).grid(row=index // 4, column=index % 4, padx=4, pady=4)
+            dialog.update_idletasks()
+            self.root.update_idletasks()
+            left = self.root.winfo_rootx() + (self.root.winfo_width() - dialog.winfo_reqwidth()) // 2
+            top = self.root.winfo_rooty() + (self.root.winfo_height() - dialog.winfo_reqheight()) // 2
+            dialog.geometry(f"+{max(0, left)}+{max(0, top)}")
+            dialog.deiconify()
 
     def choose_image(self, initial_dir=None):
         path = filedialog.askopenfilename(parent=self.root, title="Choose key image",
@@ -505,11 +632,12 @@ class ProfileEditor:
         self.status.set("Device running" if self.process is not None and self.process.poll() is None else "Profile saved")
         return True
 
-    def start(self):
+    def start(self, reconnect=False):
+        self.reconnect_timer = None
         if not self.save():
             return
         arguments = [sys.executable, str(Path(__file__).with_name("driver.py")), "run", str(self.path)]
-        if self.initialize.get():
+        if self.initialize.get() and not reconnect:
             if not messagebox.askyesno("Clear screens?", "Starting will clear all key screens first. Continue?", parent=self.root):
                 return
             arguments.append("--initialize")
@@ -545,17 +673,33 @@ class ProfileEditor:
         was_stopping = self.stopping
         self.stopping = False
         if result != 0 and not was_stopping:
+            if any(reason in error.lower() for reason in ("was not found", "no such device", "device disconnected")):
+                self.status.set("Device disconnected; reconnecting...")
+                self.start_button.config(state="disabled")
+                self.stop_button.config(state="normal")
+                self.reconnect_timer = self.root.after(2000, lambda: self.start(reconnect=True))
+                return
             if "Permission denied opening" in error:
                 error += "\n\nReconnect the device after installation. If access is still denied, check that your desktop session is active."
             messagebox.showerror("Device stopped", error or f"Driver exited with status {result}.", parent=self.root)
 
     def stop(self):
-        if self.process is not None and self.process.poll() is None:
+        if self.reconnect_timer is not None:
+            self.root.after_cancel(self.reconnect_timer)
+            self.reconnect_timer = None
+            self.status.set("Stopped")
+            self.start_button.config(state="normal")
+            self.stop_button.config(state="disabled")
+        if self.process is not None:
             self.stopping = True
-            self.process.terminate()
+            if self.process.poll() is None:
+                self.process.terminate()
             self.status.set("Stopping...")
 
     def close(self):
+        if self.reconnect_timer is not None:
+            self.root.after_cancel(self.reconnect_timer)
+            self.reconnect_timer = None
         if self.save_timer is not None:
             self.root.after_cancel(self.save_timer)
             self.save_timer = None

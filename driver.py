@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import errno
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from io import BytesIO
@@ -302,6 +303,7 @@ def listen(
 ) -> None:
     stop = Event()
     write_lock = Lock()
+    heartbeat_error = []
     heartbeat_thread = None
     if heartbeat:
         def send_heartbeat() -> None:
@@ -315,6 +317,7 @@ def listen(
                     )
                 except OSError as error:
                     print(f"Heartbeat failed: {error}", file=sys.stderr, flush=True)
+                    heartbeat_error.append(error)
                     return
 
         heartbeat_thread = Thread(
@@ -325,12 +328,24 @@ def listen(
     try:
         while True:
             ready, _, _ = select.select([fd], [], [], 0.25)
+            if heartbeat_error:
+                error = heartbeat_error[0]
+                if error.errno in (errno.ENODEV, errno.EIO, errno.ENXIO):
+                    raise OSError("Device disconnected") from error
+                raise error
             if on_tick is not None:
                 with write_lock:
                     on_tick()
             if not ready:
                 continue
-            data = os.read(fd, 4096)
+            try:
+                data = os.read(fd, 4096)
+            except OSError as error:
+                if error.errno in (errno.ENODEV, errno.EIO, errno.ENXIO):
+                    raise OSError("Device disconnected") from error
+                raise
+            if not data:
+                raise OSError("Device disconnected")
             for event in parse_input_report(data):
                 key_name = (
                     f"row {event.row}, column {event.column}"
@@ -451,6 +466,9 @@ def main(argv: list[str] | None = None) -> int:
     except PermissionError:
         print(f"Permission denied opening {path}; install a udev rule or run with sudo.", file=sys.stderr)
         return 1
+    except FileNotFoundError:
+        print("Device disconnected before it could be opened.", file=sys.stderr)
+        return 1
     try:
         if args.command == "listen" and args.initialize:
             commands = initialize_deck(fd)
@@ -523,6 +541,8 @@ def main(argv: list[str] | None = None) -> int:
                         update_side_widgets(fd, widgets, widgets, now, refresh=True)
                         last_widget_minute = minute
                 except (OSError, RuntimeError, ValueError) as error:
+                    if isinstance(error, OSError) and error.errno in (errno.ENODEV, errno.EIO, errno.ENXIO):
+                        raise OSError("Device disconnected") from error
                     print(f"Could not apply profile update: {error}", file=sys.stderr, flush=True)
                     last_modified = profile_path.stat().st_mtime_ns if profile_path.exists() else 0
 
