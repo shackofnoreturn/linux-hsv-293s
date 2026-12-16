@@ -24,6 +24,20 @@ class CaptureInputTests(unittest.TestCase):
         self.assertEqual(report[:12], b"\x00CRT\x00\x00MOD\x00\x00\x31")
         self.assertEqual(report[12:], bytes(1025 - 12))
 
+    def test_hsv293s_wake_writes_dis_without_clearing_panel(self):
+        read_fd, write_fd = os.pipe()
+        try:
+            written = capture_input._send_hsv293s_screen_wake(write_fd)
+            report = os.read(read_fd, 2048)
+        finally:
+            os.close(read_fd)
+            os.close(write_fd)
+
+        self.assertEqual(written, 1025)
+        self.assertEqual(len(report), 1025)
+        self.assertEqual(report[:9], b"\x00CRT\x00\x00DIS")
+        self.assertEqual(report[9:], bytes(1025 - 9))
+
     def test_capture_window_records_read_only_input_bytes(self):
         read_fd, write_fd = os.pipe()
         fcntl.fcntl(read_fd, fcntl.F_SETFL, os.O_NONBLOCK)

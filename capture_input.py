@@ -16,6 +16,7 @@ from typing import Any
 
 OUTPUT_REPORT_SIZE = 1024
 KEY_MODE_COMMAND = b"\x00CRT\x00\x00MOD\x00\x00\x31"
+HSV293S_WAKE_COMMAND = b"\x00CRT\x00\x00DIS"
 
 
 def _read_text(path: Path) -> str | None:
@@ -175,12 +176,20 @@ def capture_window(
     return events
 
 
-def _send_key_mode_activation(file_descriptor: int) -> int:
-    report = KEY_MODE_COMMAND.ljust(OUTPUT_REPORT_SIZE + 1, b"\x00")
+def _send_output_command(file_descriptor: int, command: bytes) -> int:
+    report = command.ljust(OUTPUT_REPORT_SIZE + 1, b"\x00")
     written = os.write(file_descriptor, report)
     if written != len(report):
         raise OSError(f"Short HID write: sent {written} of {len(report)} bytes")
     return written
+
+
+def _send_key_mode_activation(file_descriptor: int) -> int:
+    return _send_output_command(file_descriptor, KEY_MODE_COMMAND)
+
+
+def _send_hsv293s_screen_wake(file_descriptor: int) -> int:
+    return _send_output_command(file_descriptor, HSV293S_WAKE_COMMAND)
 
 
 def _save_report(path: Path, report: dict[str, Any]) -> None:
@@ -198,10 +207,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", default="input-capture.json")
     parser.add_argument("--capture-seconds", type=float, default=2.5)
     parser.add_argument("--baseline-seconds", type=float, default=2.0)
-    parser.add_argument(
+    activation_options = parser.add_mutually_exclusive_group()
+    activation_options.add_argument(
         "--activate-keys",
         action="store_true",
-        help="Send one MOD 1 command on vendor interface 00 before capture.",
+        help="Send one related-device MOD 1 command on vendor interface 00.",
+    )
+    activation_options.add_argument(
+        "--wake-screen",
+        action="store_true",
+        help="Send the HSV-293S DIS wake command on vendor interface 00 before capture.",
     )
     args = parser.parse_args(argv)
 
@@ -239,8 +254,14 @@ def main(argv: list[str] | None = None) -> int:
         "platform": platform.platform(),
         "device": device,
         "activation": {
-            "requested": args.activate_keys,
-            "command": "MOD 1" if args.activate_keys else None,
+            "requested": args.activate_keys or args.wake_screen,
+            "command": (
+                "MOD 1"
+                if args.activate_keys
+                else "DIS"
+                if args.wake_screen
+                else None
+            ),
             "report_bytes": None,
         },
         "sessions": [],
@@ -256,7 +277,7 @@ def main(argv: list[str] | None = None) -> int:
         ),
         None,
     )
-    if args.activate_keys and (
+    if (args.activate_keys or args.wake_screen) and (
         key_interface is None or not key_interface["hidraw"]
     ):
         print(
@@ -272,7 +293,8 @@ def main(argv: list[str] | None = None) -> int:
                     try:
                         access_mode = (
                             os.O_RDWR
-                            if args.activate_keys and interface is key_interface
+                            if (args.activate_keys or args.wake_screen)
+                            and interface is key_interface
                             else os.O_RDONLY
                         )
                         descriptor = os.open(hidraw["path"], access_mode | os.O_NONBLOCK)
@@ -293,19 +315,28 @@ def main(argv: list[str] | None = None) -> int:
                 print("No hidraw nodes found for this device.", file=sys.stderr)
                 return 1
 
-            if args.activate_keys:
+            if args.activate_keys or args.wake_screen:
                 vendor_descriptor = next(
                     descriptor
                     for descriptor, details in file_descriptors.items()
                     if details["interface"] == "00"
                 )
-                print(
-                    "Sending one MOD 1 key-mode command to interface 00; "
-                    "no display or image commands will be sent."
-                )
-                report["activation"]["report_bytes"] = _send_key_mode_activation(
-                    vendor_descriptor
-                )
+                if args.wake_screen:
+                    print(
+                        "Sending one DIS screen-wake command to interface 00; "
+                        "screen contents will not be cleared."
+                    )
+                    report["activation"]["report_bytes"] = (
+                        _send_hsv293s_screen_wake(vendor_descriptor)
+                    )
+                else:
+                    print(
+                        "Sending one MOD 1 key-mode command to interface 00; "
+                        "no display or image commands will be sent."
+                    )
+                    report["activation"]["report_bytes"] = (
+                        _send_key_mode_activation(vendor_descriptor)
+                    )
                 time.sleep(0.25)
 
             started_at = time.monotonic()

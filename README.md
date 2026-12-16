@@ -48,13 +48,13 @@ After pulling the latest changes, run the guided capture utility while the M Box
 python capture_input.py --output input-capture.json
 ```
 
-Related HSV-293S/FIFINE devices may not emit key events until switched to key mode. To test that behavior, explicitly add `--activate-keys`:
+For comparison, `--activate-keys` sends a `MOD 1` command reported for a related FIFINE device. It did not produce input reports on this unit. The reference HSV-293S Companion driver instead starts with a `DIS` screen-wake command. To test that exact-model startup step, use `--wake-screen`:
 
 ```sh
-python capture_input.py --activate-keys --output input-capture.json --capture-seconds 5
+python capture_input.py --wake-screen --output input-capture-dis.json --capture-seconds 5
 ```
 
-This sends one zero-padded `MOD 1` output report on vendor interface `00`, then captures input from the device's HID interfaces. No display, brightness, or image commands are sent. Use the flag only with the identified `6603:1014` device; the mode switch is an output command, unlike the default read-only capture. The script records whether activation was requested in the JSON. It finds the device, displays interface details, captures a short untouched baseline, then prompts for a label and capture window for each control. Enter a label such as `top-left key`, press Enter at the next prompt, then press that one control during the capture window. Type `done` when finished. The JSON includes captured input bytes in hex, timestamps, labels, and the interface that produced each report. If device access is denied, rerun with `sudo`; the script gives the output file back to the invoking user when launched through sudo. Review the report before committing because it contains the USB serial and input data.
+This sends one zero-padded `DIS` output report on vendor interface `00`, then captures input from the device's HID interfaces. It does not send the reference driver's following `CLE` command, so it will not clear existing screen images. The default remains read-only. The previous `MOD 1` option remains available for comparison. The script records the requested command in the JSON. It finds the device, displays interface details, captures a short untouched baseline, then prompts for a label and capture window for each control. Enter a label such as `top-left key`, press Enter at the next prompt, then press that one control during the capture window. Type `done` when finished. The JSON includes captured input bytes in hex, timestamps, labels, and the interface that produced each report. If device access is denied, rerun with `sudo`; the script gives the output file back to the invoking user when launched through sudo. Review the report before committing because it contains the USB serial and input data.
 
 This capture requires only Python's standard library. The discovery test is covered by `python -m unittest discover -s tests -v`.
 
