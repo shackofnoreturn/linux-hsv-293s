@@ -17,6 +17,7 @@ from typing import Any
 OUTPUT_REPORT_SIZE = 1024
 KEY_MODE_COMMAND = b"\x00CRT\x00\x00MOD\x00\x00\x31"
 HSV293S_WAKE_COMMAND = b"\x00CRT\x00\x00DIS"
+HSV293S_CLEAR_ALL_COMMAND = b"\x00CRT\x00\x00CLE\x00\x00\x00\xff"
 
 
 def _read_text(path: Path) -> str | None:
@@ -218,6 +219,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Send the HSV-293S DIS wake command on vendor interface 00 before capture.",
     )
+    activation_options.add_argument(
+        "--companion-init",
+        action="store_true",
+        help="Send the HSV-293S Companion startup sequence; clears all button images.",
+    )
     args = parser.parse_args(argv)
 
     if platform.system() != "Linux":
@@ -249,20 +255,16 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     file_descriptors: dict[int, dict[str, Any]] = {}
+    activation_requested = (
+        args.activate_keys or args.wake_screen or args.companion_init
+    )
     report: dict[str, Any] = {
         "captured_at_utc": datetime.now(timezone.utc).isoformat(),
         "platform": platform.platform(),
         "device": device,
         "activation": {
-            "requested": args.activate_keys or args.wake_screen,
-            "command": (
-                "MOD 1"
-                if args.activate_keys
-                else "DIS"
-                if args.wake_screen
-                else None
-            ),
-            "report_bytes": None,
+            "requested": activation_requested,
+            "commands": [],
         },
         "sessions": [],
     }
@@ -277,7 +279,7 @@ def main(argv: list[str] | None = None) -> int:
         ),
         None,
     )
-    if (args.activate_keys or args.wake_screen) and (
+    if activation_requested and (
         key_interface is None or not key_interface["hidraw"]
     ):
         print(
@@ -293,8 +295,7 @@ def main(argv: list[str] | None = None) -> int:
                     try:
                         access_mode = (
                             os.O_RDWR
-                            if (args.activate_keys or args.wake_screen)
-                            and interface is key_interface
+                            if activation_requested and interface is key_interface
                             else os.O_RDONLY
                         )
                         descriptor = os.open(hidraw["path"], access_mode | os.O_NONBLOCK)
@@ -315,27 +316,42 @@ def main(argv: list[str] | None = None) -> int:
                 print("No hidraw nodes found for this device.", file=sys.stderr)
                 return 1
 
-            if args.activate_keys or args.wake_screen:
+            if activation_requested:
                 vendor_descriptor = next(
                     descriptor
                     for descriptor, details in file_descriptors.items()
                     if details["interface"] == "00"
                 )
-                if args.wake_screen:
+                if args.companion_init:
+                    print(
+                        "Sending HSV-293S Companion startup: DIS, then CLE all twice. "
+                        "This clears all button images."
+                    )
+                    commands = [
+                        ("DIS", HSV293S_WAKE_COMMAND),
+                        ("CLE all", HSV293S_CLEAR_ALL_COMMAND),
+                        ("CLE all", HSV293S_CLEAR_ALL_COMMAND),
+                    ]
+                elif args.wake_screen:
                     print(
                         "Sending one DIS screen-wake command to interface 00; "
                         "screen contents will not be cleared."
                     )
-                    report["activation"]["report_bytes"] = (
-                        _send_hsv293s_screen_wake(vendor_descriptor)
-                    )
+                    commands = [("DIS", HSV293S_WAKE_COMMAND)]
                 else:
                     print(
                         "Sending one MOD 1 key-mode command to interface 00; "
                         "no display or image commands will be sent."
                     )
-                    report["activation"]["report_bytes"] = (
-                        _send_key_mode_activation(vendor_descriptor)
+                    commands = [("MOD 1", KEY_MODE_COMMAND)]
+                for command_name, command in commands:
+                    report["activation"]["commands"].append(
+                        {
+                            "name": command_name,
+                            "report_bytes": _send_output_command(
+                                vendor_descriptor, command
+                            ),
+                        }
                     )
                 time.sleep(0.25)
 

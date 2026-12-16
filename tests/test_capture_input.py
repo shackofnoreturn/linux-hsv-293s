@@ -38,6 +38,21 @@ class CaptureInputTests(unittest.TestCase):
         self.assertEqual(report[:9], b"\x00CRT\x00\x00DIS")
         self.assertEqual(report[9:], bytes(1025 - 9))
 
+    def test_hsv293s_clear_all_frame_targets_all_screens(self):
+        read_fd, write_fd = os.pipe()
+        try:
+            written = capture_input._send_output_command(
+                write_fd, capture_input.HSV293S_CLEAR_ALL_COMMAND
+            )
+            report = os.read(read_fd, 2048)
+        finally:
+            os.close(read_fd)
+            os.close(write_fd)
+
+        self.assertEqual(written, 1025)
+        self.assertEqual(report[:13], b"\x00CRT\x00\x00CLE\x00\x00\x00\xff")
+        self.assertEqual(report[13:], bytes(1025 - 13))
+
     def test_capture_window_records_read_only_input_bytes(self):
         read_fd, write_fd = os.pipe()
         fcntl.fcntl(read_fd, fcntl.F_SETFL, os.O_NONBLOCK)
