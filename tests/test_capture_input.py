@@ -10,6 +10,25 @@ import capture_input
 
 
 class CaptureInputTests(unittest.TestCase):
+    def test_capture_window_keeps_reports_queued_before_window_start(self):
+        read_fd, write_fd = os.pipe()
+        fcntl.fcntl(read_fd, fcntl.F_SETFL, os.O_NONBLOCK)
+        os.write(write_fd, b"\x41\x43\x4b\x00\x00\x4f\x4b\x00\x00\x01\x01")
+        started_at = time.monotonic()
+
+        try:
+            events = capture_input.capture_window(
+                {read_fd: {"name": "hidraw0", "interface": "00"}},
+                duration=0.05,
+                started_at=started_at,
+            )
+        finally:
+            os.close(read_fd)
+            os.close(write_fd)
+
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["hex"], "41434b00004f4b00000101")
+
     def test_key_mode_activation_writes_one_zero_padded_hidraw_report(self):
         read_fd, write_fd = os.pipe()
         try:

@@ -128,23 +128,9 @@ def discover_device(
     return None
 
 
-def _drain_inputs(file_descriptors: dict[int, dict[str, Any]]) -> None:
-    for descriptor in file_descriptors:
-        while True:
-            try:
-                if not select.select([descriptor], [], [], 0)[0]:
-                    break
-                os.read(descriptor, 4096)
-            except BlockingIOError:
-                break
-            except OSError:
-                break
-
-
 def capture_window(
     file_descriptors: dict[int, dict[str, Any]], duration: float, started_at: float
 ) -> list[dict[str, Any]]:
-    _drain_inputs(file_descriptors)
     deadline = time.monotonic() + duration
     events = []
     while True:
