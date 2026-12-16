@@ -90,6 +90,8 @@ Capture JSON/pcap files include device serials, USB paths and input data. Review
 
 `gui.py` is the graphical profile editor. It uses Tk and Pillow, copies selected images under `icons/`, and starts or stops the profile runner. The original terminal editor remains available as `configure.py`. `driver.py run config.json` applies the profile and listens for key-down actions, printing configured labels with each key event; `--initialize` first clears the entire panel. Profile commands are parsed with `shlex` and launched as argument lists without a shell. Treat profiles as executable user configuration and run only profiles you trust.
 
+`install.sh` installs Arch packages and the early udev rule with sudo, copies the application into the user's home, migrates a checkout profile only if no installed profile exists, registers a desktop launcher and starts the GUI. `--no-launch` permits testing or installation without a desktop session. The GUI stores its default profile in `$XDG_CONFIG_HOME/mbox-streamdeck/` or `~/.config/mbox-streamdeck/`, automatically starts the driver, and detects the desktop color scheme on launch. The udev rule imports USB properties and grants `uaccess` to vendor interface `00` before `73-seat-late.rules`; hardware/session validation is still required.
+
 The previous mapping sent image IDs 11, 6 and 12 for coordinates 1-1, 2-1 and 1-2 respectively. Hardware placed those images at 2-2, 3-4 and 3-2. These match the input IDs for those physical positions, so the current mapping uses the captured input ID for each image; the other twelve positions remain inferred. Hardware showed images rotated 90 degrees clockwise; the encoder now rotates them counterclockwise before upload, pending physical verification.
 
 ## Feature Roadmap

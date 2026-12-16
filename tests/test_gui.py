@@ -1,4 +1,6 @@
 import json
+import os
+import subprocess
 import tempfile
 import unittest
 from io import BytesIO
@@ -17,6 +19,27 @@ import driver
 
 @unittest.skipIf(tk is None, "Tk and Pillow are required")
 class GraphicalEditorTests(unittest.TestCase):
+    def test_desktop_color_scheme_is_respected(self):
+        with patch.object(gui.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, stdout="(<uint32 1>,)")):
+            self.assertTrue(gui.dark_mode())
+        with patch.object(gui.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, stdout="(<uint32 2>,)")):
+            self.assertFalse(gui.dark_mode())
+        with patch.object(gui.subprocess, "run", side_effect=FileNotFoundError), patch.dict(os.environ, {}, clear=True):
+            self.assertTrue(gui.dark_mode())
+
+    def test_default_profile_uses_user_configuration_directory(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            with patch.dict(os.environ, {"XDG_CONFIG_HOME": temporary_directory}):
+                self.assertEqual(gui.default_profile_path(), Path(temporary_directory) / "mbox-streamdeck" / "config.json")
+
+    def test_application_starts_driver_automatically(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            path = Path(temporary_directory) / "profile.json"
+            with patch.object(gui.tk, "Tk") as root_factory, patch.object(gui, "ProfileEditor") as editor_factory:
+                self.assertEqual(gui.main(["--config", str(path)]), 0)
+            root_factory.return_value.after.assert_called_once_with(100, editor_factory.return_value.start)
+            root_factory.return_value.mainloop.assert_called_once()
+
     def test_image_is_rotated_counterclockwise_before_upload(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             path = Path(temporary_directory) / "corners.png"

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 import shlex
 import shutil
@@ -17,6 +18,73 @@ from PIL import Image, ImageOps, ImageTk
 
 from configure import _default_profile, _read_profile
 from driver import load_profile
+
+
+def default_profile_path() -> Path:
+    config_home = os.environ.get("XDG_CONFIG_HOME")
+    base = Path(config_home).expanduser() if config_home and Path(config_home).is_absolute() else Path.home() / ".config"
+    return base / "mbox-streamdeck" / "config.json"
+
+
+def dark_mode() -> bool:
+    try:
+        result = subprocess.run(
+            ["gdbus", "call", "--session", "--dest", "org.freedesktop.portal.Desktop",
+             "--object-path", "/org/freedesktop/portal/desktop",
+             "--method", "org.freedesktop.portal.Settings.Read",
+             "org.freedesktop.appearance", "color-scheme"],
+            capture_output=True, text=True, timeout=1, check=True,
+        ).stdout
+        if "uint32 1" in result:
+            return True
+        if "uint32 2" in result:
+            return False
+    except (OSError, subprocess.SubprocessError):
+        pass
+    theme = os.environ.get("GTK_THEME", "").lower()
+    if theme:
+        return "dark" in theme
+    try:
+        result = subprocess.run(
+            ["gsettings", "get", "org.gnome.desktop.interface", "color-scheme"],
+            capture_output=True, text=True, timeout=1, check=True,
+        ).stdout.lower()
+        if "prefer-light" in result:
+            return False
+        if "prefer-dark" in result:
+            return True
+        theme = subprocess.run(
+            ["gsettings", "get", "org.gnome.desktop.interface", "gtk-theme"],
+            capture_output=True, text=True, timeout=1, check=True,
+        ).stdout.strip().strip("'\"").lower()
+        if theme:
+            return "dark" in theme
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return True
+
+
+def apply_theme(root: tk.Tk, dark: bool) -> dict[str, str]:
+    colors = ({"background": "#202124", "surface": "#303237", "foreground": "#f1f3f4",
+               "muted": "#45484f", "accent": "#77c6bd", "disabled": "#969ba1"}
+              if dark else
+              {"background": "#f3f5f4", "surface": "#ffffff", "foreground": "#222725",
+               "muted": "#d8dfdc", "accent": "#176b61", "disabled": "#737b78"})
+    style = ttk.Style(root)
+    style.theme_use("clam")
+    root.configure(background=colors["background"])
+    style.configure(".", background=colors["background"], foreground=colors["foreground"])
+    style.configure("TFrame", background=colors["background"])
+    style.configure("TLabel", background=colors["background"], foreground=colors["foreground"])
+    style.configure("TLabelframe", background=colors["background"], foreground=colors["foreground"])
+    style.configure("TLabelframe.Label", background=colors["background"], foreground=colors["foreground"])
+    style.configure("TButton", background=colors["surface"], foreground=colors["foreground"], padding=5)
+    style.map("TButton", background=[("active", colors["muted"])], foreground=[("disabled", colors["disabled"])])
+    style.configure("TEntry", fieldbackground=colors["surface"], foreground=colors["foreground"], insertcolor=colors["foreground"])
+    style.configure("TCheckbutton", background=colors["background"], foreground=colors["foreground"])
+    style.map("TCheckbutton", background=[("active", colors["background"])])
+    style.configure("TScale", background=colors["background"], troughcolor=colors["surface"])
+    return colors
 
 
 def save_profile(path: Path, profile: dict) -> None:
@@ -55,6 +123,7 @@ def save_profile(path: Path, profile: dict) -> None:
 class ProfileEditor:
     def __init__(self, root: tk.Tk, path: Path, profile: dict):
         self.root, self.path, self.profile = root, path, profile
+        self.colors = apply_theme(root, dark_mode())
         self.saved_profile = json.dumps(profile, sort_keys=True)
         self.position = "1-1"
         self.process = None
@@ -93,6 +162,9 @@ class ProfileEditor:
                 position = f"{row + 1}-{column + 1}"
                 button = tk.Button(deck, compound="top", image=self.empty_photo,
                                    width=86, height=86, wraplength=80,
+                                   bg=self.colors["surface"], fg=self.colors["foreground"],
+                                   activebackground=self.colors["muted"], activeforeground=self.colors["foreground"],
+                                   highlightbackground=self.colors["background"],
                                    command=lambda key=position: self.select_key(key))
                 button.grid(row=row, column=column, sticky="nsew", padx=3, pady=3)
                 self.buttons[position] = button
@@ -168,7 +240,10 @@ class ProfileEditor:
                     pass
             self.photos[position] = photo
             button.config(image=photo or self.empty_photo, text=entry.get("label") or position,
-                          relief="sunken" if position == self.position else "raised")
+                          relief="sunken" if position == self.position else "raised",
+                          highlightthickness=2 if position == self.position else 0,
+                          highlightcolor=self.colors["accent"],
+                          highlightbackground=self.colors["accent"] if position == self.position else self.colors["background"])
 
     def choose_image(self):
         path = filedialog.askopenfilename(parent=self.root, title="Choose key image",
@@ -246,6 +321,8 @@ class ProfileEditor:
         self.stop_button.config(state="disabled")
         self.status.set("Stopped")
         if result != 0:
+            if "Permission denied opening" in error:
+                error += "\n\nReconnect the device after installation. If access is still denied, check that your desktop session is active."
             messagebox.showerror("Device stopped", error or f"Driver exited with status {result}.", parent=self.root)
 
     def stop(self):
@@ -269,7 +346,7 @@ class ProfileEditor:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Graphical M Box profile editor.")
-    parser.add_argument("--config", type=Path, default=Path("config.json"))
+    parser.add_argument("--config", type=Path, default=default_profile_path())
     args = parser.parse_args(argv)
     path = args.config.expanduser().resolve()
     try:
@@ -278,7 +355,8 @@ def main(argv: list[str] | None = None) -> int:
     except (ValueError, tk.TclError) as error:
         print(f"Could not open graphical editor: {error}", file=sys.stderr)
         return 1
-    ProfileEditor(root, path, profile)
+    editor = ProfileEditor(root, path, profile)
+    root.after(100, editor.start)
     root.mainloop()
     return 0
 
