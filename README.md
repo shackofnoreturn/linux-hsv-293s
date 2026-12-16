@@ -40,6 +40,18 @@ python probe.py --match 'HOTSPOTEKUSB HID DEMO'
 
 The probe only enumerates HID descriptors and reads Linux sysfs metadata. It does not open devices or send reports. Review `probe-results.json` for each matching interface's usage page, usage, path, USB identity, serial, and report descriptor. Run the dependency-free tests with `python -m unittest discover -s tests -v`.
 
+## Capture button input
+
+After pulling the latest changes, run the guided, read-only capture utility while the M Box is connected:
+
+```sh
+python capture_input.py --output input-capture.json
+```
+
+It finds USB ID `6603:1014`, displays its HID interfaces and descriptors, captures a short untouched baseline, then prompts for a label and capture window for each control. Enter a label such as `top-left key`, press Enter, then press that one control during the capture window. Type `done` when finished. The JSON includes captured input bytes in hex, timestamps, labels, and the interface that produced each report. It opens matching `/dev/hidraw*` nodes read-only and never sends output or feature reports. If device access is denied, rerun with `sudo`; the script gives the output file back to the invoking user when launched through sudo. Review the report before committing because it contains the USB serial and input data.
+
+This capture requires only Python's standard library. The discovery test is covered by `python -m unittest discover -s tests -v`.
+
 ## Driver status
 
 This is a discovery utility, not yet a functional button/display driver. WSL USB forwarding was attempted but the device did not attach, so native Linux is the preferred environment for the next hardware check. After confirming the descriptors on Omarchy, inspect the official Windows/macOS software or USB traffic to determine button input and display/lighting report formats. Avoid sending output reports until their format is understood.
