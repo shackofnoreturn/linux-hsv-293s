@@ -1,0 +1,1437 @@
+Frame 37: Packet, 64 bytes on wire (512 bits), 64 bytes captured (512 bits) on interface usbmon1, id 0
+    Section number: 1
+    Interface id: 0 (usbmon1)
+        Interface name: usbmon1
+        Interface description: USB monitor
+    Encapsulation type: USB packets with Linux header and padding (115)
+    Arrival Time: Dec 16, 2026 17:20:47.200954000 CET
+    UTC Arrival Time: Dec 16, 2026 16:20:47.200954000 UTC
+    Epoch Arrival Time: 1797438047.200954000
+    [Time shift for this packet: 0.000000000 seconds]
+    [Time delta from previous captured frame: 79.000 microseconds]
+    [Time since reference or first frame: 7.833000 milliseconds]
+    Frame Number: 37
+    Frame Length: 64 bytes (512 bits)
+    Capture Length: 64 bytes (512 bits)
+    [Frame is marked: False]
+    [Frame is ignored: False]
+    [Protocols in frame: usb:usbhub]
+    Character encoding: ASCII (0)
+USB URB
+    [Source: host]
+    [Destination: 1.1.0]
+    URB id: 0xffff8aff86986180
+    URB type: URB_SUBMIT ('S')
+    URB transfer type: URB_CONTROL (0x02)
+    Endpoint: 0x80, Direction: IN
+        1... .... = Direction: IN (1)
+        .... 0000 = Endpoint number: 0
+    Device: 1
+    URB bus id: 1
+    Device setup request: relevant ('\0')
+    Data: not present ('<')
+    URB sec: 1797438047
+    URB usec: 200954
+    URB status: Operation now in progress (-EINPROGRESS) (-115)
+    URB length [bytes]: 4
+    Data length [bytes]: 0
+    Interval: 0
+    Start frame: 0
+    Copy of Transfer Flags: 0x00000200, Dir IN
+        .... .... .... .... .... .... .... ...0 = Short not OK: False
+        .... .... .... .... .... .... .... ..0. = ISO ASAP: False
+        .... .... .... .... .... .... .... .0.. = No transfer DMA map: False
+        .... .... .... .... .... .... ..0. .... = No FSBR: False
+        .... .... .... .... .... .... .0.. .... = Zero Packet: False
+        .... .... .... .... .... .... 0... .... = No Interrupt: False
+        .... .... .... .... .... ...0 .... .... = Free Buffer: False
+        .... .... .... .... .... ..1. .... .... = Dir IN: True
+        .... .... .... ...0 .... .... .... .... = DMA Map Single: False
+        .... .... .... ..0. .... .... .... .... = DMA Map Page: False
+        .... .... .... .0.. .... .... .... .... = DMA Map SG: False
+        .... .... .... 0... .... .... .... .... = Map Local: False
+        .... .... ...0 .... .... .... .... .... = Setup Map Single: False
+        .... .... ..0. .... .... .... .... .... = Setup Map Local: False
+        .... .... .0.. .... .... .... .... .... = DMA S-G Combined: False
+        .... .... 0... .... .... .... .... .... = Aligned Temp Buffer: False
+    Number of ISO descriptors: 0
+    [bInterfaceClass: Unknown (0xffff)]
+Setup Data
+    bmRequestType: 0xa3
+        1... .... = Direction: Device-to-host
+        .01. .... = Type: Class (0x1)
+        ...0 0011 = Recipient: Other (0x03)
+    bRequest: GET_STATUS (0x00)
+    wValue: 0x0000
+        (zero): 0
+    wIndex: 8
+        Port: 8
+    wLength: 4
+
+Frame 38: Packet, 68 bytes on wire (544 bits), 68 bytes captured (544 bits) on interface usbmon1, id 0
+    Section number: 1
+    Interface id: 0 (usbmon1)
+        Interface name: usbmon1
+        Interface description: USB monitor
+    Encapsulation type: USB packets with Linux header and padding (115)
+    Arrival Time: Dec 16, 2026 17:20:47.200972000 CET
+    UTC Arrival Time: Dec 16, 2026 16:20:47.200972000 UTC
+    Epoch Arrival Time: 1797438047.200972000
+    [Time shift for this packet: 0.000000000 seconds]
+    [Time delta from previous captured frame: 18.000 microseconds]
+    [Time delta from previous displayed frame: 18.000 microseconds]
+    [Time since reference or first frame: 7.851000 milliseconds]
+    Frame Number: 38
+    Frame Length: 68 bytes (544 bits)
+    Capture Length: 68 bytes (544 bits)
+    [Frame is marked: False]
+    [Frame is ignored: False]
+    [Protocols in frame: usb:usbhub]
+    Character encoding: ASCII (0)
+USB URB
+    [Source: 1.1.0]
+    [Destination: host]
+    URB id: 0xffff8aff86986180
+    URB type: URB_COMPLETE ('C')
+    URB transfer type: URB_CONTROL (0x02)
+    Endpoint: 0x80, Direction: IN
+        1... .... = Direction: IN (1)
+        .... 0000 = Endpoint number: 0
+    Device: 1
+    URB bus id: 1
+    Device setup request: not relevant ('-')
+    Data: present ('\0')
+    URB sec: 1797438047
+    URB usec: 200972
+    URB status: Success (0)
+    URB length [bytes]: 4
+    Data length [bytes]: 4
+    [Request in: 37]
+    [Time from request: 18.000 microseconds]
+    Unused Setup Header
+    Interval: 0
+    Start frame: 0
+    Copy of Transfer Flags: 0x00000200, Dir IN
+        .... .... .... .... .... .... .... ...0 = Short not OK: False
+        .... .... .... .... .... .... .... ..0. = ISO ASAP: False
+        .... .... .... .... .... .... .... .0.. = No transfer DMA map: False
+        .... .... .... .... .... .... ..0. .... = No FSBR: False
+        .... .... .... .... .... .... .0.. .... = Zero Packet: False
+        .... .... .... .... .... .... 0... .... = No Interrupt: False
+        .... .... .... .... .... ...0 .... .... = Free Buffer: False
+        .... .... .... .... .... ..1. .... .... = Dir IN: True
+        .... .... .... ...0 .... .... .... .... = DMA Map Single: False
+        .... .... .... ..0. .... .... .... .... = DMA Map Page: False
+        .... .... .... .0.. .... .... .... .... = DMA Map SG: False
+        .... .... .... 0... .... .... .... .... = Map Local: False
+        .... .... ...0 .... .... .... .... .... = Setup Map Single: False
+        .... .... ..0. .... .... .... .... .... = Setup Map Local: False
+        .... .... .0.. .... .... .... .... .... = DMA S-G Combined: False
+        .... .... 0... .... .... .... .... .... = Aligned Temp Buffer: False
+    Number of ISO descriptors: 0
+    [bInterfaceClass: Unknown (0xffff)]
+Port Status: 0x0107, PORT_CONNECTION, PORT_ENABLE, PORT_SUSPEND, PORT_POWER
+    .... .... .... ...1 = PORT_CONNECTION: True
+    .... .... .... ..1. = PORT_ENABLE: True
+    .... .... .... .1.. = PORT_SUSPEND: True
+    .... .... .... 0... = PORT_OVER_CURRENT: False
+    .... .... ...0 .... = PORT_RESET: False
+    .... ...1 .... .... = PORT_POWER: True
+    .... ..0. .... .... = PORT_LOW_SPEED: False
+    .... .0.. .... .... = PORT_HIGH_SPEED: False
+    .... 0... .... .... = PORT_TEST: False
+    ...0 .... .... .... = PORT_INDICATOR: Default colors
+Port Change: 0x0000
+    .... .... .... ...0 = C_PORT_CONNECTION: False
+    .... .... .... ..0. = C_PORT_ENABLE: False
+    .... .... .... .0.. = C_PORT_SUSPEND: False
+    .... .... .... 0... = C_PORT_OVER_CURRENT: False
+    .... .... ...0 .... = C_PORT_RESET: False
+
+Frame 39: Packet, 64 bytes on wire (512 bits), 64 bytes captured (512 bits) on interface usbmon1, id 0
+    Section number: 1
+    Interface id: 0 (usbmon1)
+        Interface name: usbmon1
+        Interface description: USB monitor
+    Encapsulation type: USB packets with Linux header and padding (115)
+    Arrival Time: Dec 16, 2026 17:20:47.200977000 CET
+    UTC Arrival Time: Dec 16, 2026 16:20:47.200977000 UTC
+    Epoch Arrival Time: 1797438047.200977000
+    [Time shift for this packet: 0.000000000 seconds]
+    [Time delta from previous captured frame: 5.000 microseconds]
+    [Time delta from previous displayed frame: 5.000 microseconds]
+    [Time since reference or first frame: 7.856000 milliseconds]
+    Frame Number: 39
+    Frame Length: 64 bytes (512 bits)
+    Capture Length: 64 bytes (512 bits)
+    [Frame is marked: False]
+    [Frame is ignored: False]
+    [Protocols in frame: usb:usbhub]
+    Character encoding: ASCII (0)
+USB URB
+    [Source: host]
+    [Destination: 1.1.0]
+    URB id: 0xffff8aff86986180
+    URB type: URB_SUBMIT ('S')
+    URB transfer type: URB_CONTROL (0x02)
+    Endpoint: 0x00, Direction: OUT
+        0... .... = Direction: OUT (0)
+        .... 0000 = Endpoint number: 0
+    Device: 1
+    URB bus id: 1
+    Device setup request: relevant ('\0')
+    Data: present ('\0')
+    URB sec: 1797438047
+    URB usec: 200977
+    URB status: Operation now in progress (-EINPROGRESS) (-115)
+    URB length [bytes]: 0
+    Data length [bytes]: 0
+    Interval: 0
+    Start frame: 0
+    Copy of Transfer Flags: 0x00000000
+        .... .... .... .... .... .... .... ...0 = Short not OK: False
+        .... .... .... .... .... .... .... ..0. = ISO ASAP: False
+        .... .... .... .... .... .... .... .0.. = No transfer DMA map: False
+        .... .... .... .... .... .... ..0. .... = No FSBR: False
+        .... .... .... .... .... .... .0.. .... = Zero Packet: False
+        .... .... .... .... .... .... 0... .... = No Interrupt: False
+        .... .... .... .... .... ...0 .... .... = Free Buffer: False
+        .... .... .... .... .... ..0. .... .... = Dir IN: False
+        .... .... .... ...0 .... .... .... .... = DMA Map Single: False
+        .... .... .... ..0. .... .... .... .... = DMA Map Page: False
+        .... .... .... .0.. .... .... .... .... = DMA Map SG: False
+        .... .... .... 0... .... .... .... .... = Map Local: False
+        .... .... ...0 .... .... .... .... .... = Setup Map Single: False
+        .... .... ..0. .... .... .... .... .... = Setup Map Local: False
+        .... .... .0.. .... .... .... .... .... = DMA S-G Combined: False
+        .... .... 0... .... .... .... .... .... = Aligned Temp Buffer: False
+    Number of ISO descriptors: 0
+    [bInterfaceClass: Unknown (0xffff)]
+Setup Data
+    bmRequestType: 0x23
+        0... .... = Direction: Host-to-device
+        .01. .... = Type: Class (0x1)
+        ...0 0011 = Recipient: Other (0x03)
+    bRequest: CLEAR_FEATURE (0x01)
+    wValue: 0x0002
+        PortFeatureSelector: PORT_SUSPEND (2)
+    wIndex: 8
+        Port: 8
+        PortSelector: 0
+    wLength: 0
+        (zero): 0
+
+Frame 40: Packet, 64 bytes on wire (512 bits), 64 bytes captured (512 bits) on interface usbmon1, id 0
+    Section number: 1
+    Interface id: 0 (usbmon1)
+        Interface name: usbmon1
+        Interface description: USB monitor
+    Encapsulation type: USB packets with Linux header and padding (115)
+    Arrival Time: Dec 16, 2026 17:20:47.241980000 CET
+    UTC Arrival Time: Dec 16, 2026 16:20:47.241980000 UTC
+    Epoch Arrival Time: 1797438047.241980000
+    [Time shift for this packet: 0.000000000 seconds]
+    [Time delta from previous captured frame: 41.003000 milliseconds]
+    [Time delta from previous displayed frame: 41.003000 milliseconds]
+    [Time since reference or first frame: 48.859000 milliseconds]
+    Frame Number: 40
+    Frame Length: 64 bytes (512 bits)
+    Capture Length: 64 bytes (512 bits)
+    [Frame is marked: False]
+    [Frame is ignored: False]
+    [Protocols in frame: usb]
+    Character encoding: ASCII (0)
+USB URB
+    [Source: 1.1.0]
+    [Destination: host]
+    URB id: 0xffff8aff86986180
+    URB type: URB_COMPLETE ('C')
+    URB transfer type: URB_CONTROL (0x02)
+    Endpoint: 0x00, Direction: OUT
+        0... .... = Direction: OUT (0)
+        .... 0000 = Endpoint number: 0
+    Device: 1
+    URB bus id: 1
+    Device setup request: not relevant ('-')
+    Data: not present ('>')
+    URB sec: 1797438047
+    URB usec: 241980
+    URB status: Success (0)
+    URB length [bytes]: 0
+    Data length [bytes]: 0
+    [Request in: 39]
+    [Time from request: 41.003000 milliseconds]
+    Unused Setup Header
+    Interval: 0
+    Start frame: 0
+    Copy of Transfer Flags: 0x00000000
+        .... .... .... .... .... .... .... ...0 = Short not OK: False
+        .... .... .... .... .... .... .... ..0. = ISO ASAP: False
+        .... .... .... .... .... .... .... .0.. = No transfer DMA map: False
+        .... .... .... .... .... .... ..0. .... = No FSBR: False
+        .... .... .... .... .... .... .0.. .... = Zero Packet: False
+        .... .... .... .... .... .... 0... .... = No Interrupt: False
+        .... .... .... .... .... ...0 .... .... = Free Buffer: False
+        .... .... .... .... .... ..0. .... .... = Dir IN: False
+        .... .... .... ...0 .... .... .... .... = DMA Map Single: False
+        .... .... .... ..0. .... .... .... .... = DMA Map Page: False
+        .... .... .... .0.. .... .... .... .... = DMA Map SG: False
+        .... .... .... 0... .... .... .... .... = Map Local: False
+        .... .... ...0 .... .... .... .... .... = Setup Map Single: False
+        .... .... ..0. .... .... .... .... .... = Setup Map Local: False
+        .... .... .0.. .... .... .... .... .... = DMA S-G Combined: False
+        .... .... 0... .... .... .... .... .... = Aligned Temp Buffer: False
+    Number of ISO descriptors: 0
+    [bInterfaceClass: Unknown (0xffff)]
+
+Frame 41: Packet, 66 bytes on wire (528 bits), 66 bytes captured (528 bits) on interface usbmon1, id 0
+    Section number: 1
+    Interface id: 0 (usbmon1)
+        Interface name: usbmon1
+        Interface description: USB monitor
+    Encapsulation type: USB packets with Linux header and padding (115)
+    Arrival Time: Dec 16, 2026 17:20:47.242025000 CET
+    UTC Arrival Time: Dec 16, 2026 16:20:47.242025000 UTC
+    Epoch Arrival Time: 1797438047.242025000
+    [Time shift for this packet: 0.000000000 seconds]
+    [Time delta from previous captured frame: 45.000 microseconds]
+    [Time delta from previous displayed frame: 45.000 microseconds]
+    [Time since reference or first frame: 48.904000 milliseconds]
+    Frame Number: 41
+    Frame Length: 66 bytes (528 bits)
+    Capture Length: 66 bytes (528 bits)
+    [Frame is marked: False]
+    [Frame is ignored: False]
+    [Protocols in frame: usb]
+    Character encoding: ASCII (0)
+USB URB
+    [Source: 1.1.1]
+    [Destination: host]
+    URB id: 0xffff8aff82609240
+    URB type: URB_COMPLETE ('C')
+    URB transfer type: URB_INTERRUPT (0x01)
+    Endpoint: 0x81, Direction: IN
+        1... .... = Direction: IN (1)
+        .... 0001 = Endpoint number: 1
+    Device: 1
+    URB bus id: 1
+    Device setup request: not relevant ('-')
+    Data: present ('\0')
+    URB sec: 1797438047
+    URB usec: 242025
+    URB status: Success (0)
+    URB length [bytes]: 2
+    Data length [bytes]: 2
+    [bInterfaceClass: Unknown (0xffff)]
+    Unused Setup Header
+    Interval: 2048
+    Start frame: 0
+    Copy of Transfer Flags: 0x00000200, Dir IN
+        .... .... .... .... .... .... .... ...0 = Short not OK: False
+        .... .... .... .... .... .... .... ..0. = ISO ASAP: False
+        .... .... .... .... .... .... .... .0.. = No transfer DMA map: False
+        .... .... .... .... .... .... ..0. .... = No FSBR: False
+        .... .... .... .... .... .... .0.. .... = Zero Packet: False
+        .... .... .... .... .... .... 0... .... = No Interrupt: False
+        .... .... .... .... .... ...0 .... .... = Free Buffer: False
+        .... .... .... .... .... ..1. .... .... = Dir IN: True
+        .... .... .... ...0 .... .... .... .... = DMA Map Single: False
+        .... .... .... ..0. .... .... .... .... = DMA Map Page: False
+        .... .... .... .0.. .... .... .... .... = DMA Map SG: False
+        .... .... .... 0... .... .... .... .... = Map Local: False
+        .... .... ...0 .... .... .... .... .... = Setup Map Single: False
+        .... .... ..0. .... .... .... .... .... = Setup Map Local: False
+        .... .... .0.. .... .... .... .... .... = DMA S-G Combined: False
+        .... .... 0... .... .... .... .... .... = Aligned Temp Buffer: False
+    Number of ISO descriptors: 0
+Leftover Capture Data: 0001
+
+Frame 42: Packet, 64 bytes on wire (512 bits), 64 bytes captured (512 bits) on interface usbmon1, id 0
+    Section number: 1
+    Interface id: 0 (usbmon1)
+        Interface name: usbmon1
+        Interface description: USB monitor
+    Encapsulation type: USB packets with Linux header and padding (115)
+    Arrival Time: Dec 16, 2026 17:20:47.242049000 CET
+    UTC Arrival Time: Dec 16, 2026 16:20:47.242049000 UTC
+    Epoch Arrival Time: 1797438047.242049000
+    [Time shift for this packet: 0.000000000 seconds]
+    [Time delta from previous captured frame: 24.000 microseconds]
+    [Time delta from previous displayed frame: 24.000 microseconds]
+    [Time since reference or first frame: 48.928000 milliseconds]
+    Frame Number: 42
+    Frame Length: 64 bytes (512 bits)
+    Capture Length: 64 bytes (512 bits)
+    [Frame is marked: False]
+    [Frame is ignored: False]
+    [Protocols in frame: usb]
+    Character encoding: ASCII (0)
+USB URB
+    [Source: host]
+    [Destination: 1.1.1]
+    URB id: 0xffff8aff82609240
+    URB type: URB_SUBMIT ('S')
+    URB transfer type: URB_INTERRUPT (0x01)
+    Endpoint: 0x81, Direction: IN
+        1... .... = Direction: IN (1)
+        .... 0001 = Endpoint number: 1
+    Device: 1
+    URB bus id: 1
+    Device setup request: not relevant ('-')
+    Data: not present ('<')
+    URB sec: 1797438047
+    URB usec: 242049
+    URB status: Operation now in progress (-EINPROGRESS) (-115)
+    URB length [bytes]: 4
+    Data length [bytes]: 0
+    [bInterfaceClass: Unknown (0xffff)]
+    Unused Setup Header
+    Interval: 2048
+    Start frame: 0
+    Copy of Transfer Flags: 0x00000200, Dir IN
+        .... .... .... .... .... .... .... ...0 = Short not OK: False
+        .... .... .... .... .... .... .... ..0. = ISO ASAP: False
+        .... .... .... .... .... .... .... .0.. = No transfer DMA map: False
+        .... .... .... .... .... .... ..0. .... = No FSBR: False
+        .... .... .... .... .... .... .0.. .... = Zero Packet: False
+        .... .... .... .... .... .... 0... .... = No Interrupt: False
+        .... .... .... .... .... ...0 .... .... = Free Buffer: False
+        .... .... .... .... .... ..1. .... .... = Dir IN: True
+        .... .... .... ...0 .... .... .... .... = DMA Map Single: False
+        .... .... .... ..0. .... .... .... .... = DMA Map Page: False
+        .... .... .... .0.. .... .... .... .... = DMA Map SG: False
+        .... .... .... 0... .... .... .... .... = Map Local: False
+        .... .... ...0 .... .... .... .... .... = Setup Map Single: False
+        .... .... ..0. .... .... .... .... .... = Setup Map Local: False
+        .... .... .0.. .... .... .... .... .... = DMA S-G Combined: False
+        .... .... 0... .... .... .... .... .... = Aligned Temp Buffer: False
+    Number of ISO descriptors: 0
+
+Frame 43: Packet, 64 bytes on wire (512 bits), 64 bytes captured (512 bits) on interface usbmon1, id 0
+    Section number: 1
+    Interface id: 0 (usbmon1)
+        Interface name: usbmon1
+        Interface description: USB monitor
+    Encapsulation type: USB packets with Linux header and padding (115)
+    Arrival Time: Dec 16, 2026 17:20:47.282946000 CET
+    UTC Arrival Time: Dec 16, 2026 16:20:47.282946000 UTC
+    Epoch Arrival Time: 1797438047.282946000
+    [Time shift for this packet: 0.000000000 seconds]
+    [Time delta from previous captured frame: 40.897000 milliseconds]
+    [Time delta from previous displayed frame: 40.897000 milliseconds]
+    [Time since reference or first frame: 89.825000 milliseconds]
+    Frame Number: 43
+    Frame Length: 64 bytes (512 bits)
+    Capture Length: 64 bytes (512 bits)
+    [Frame is marked: False]
+    [Frame is ignored: False]
+    [Protocols in frame: usb:usbhub]
+    Character encoding: ASCII (0)
+USB URB
+    [Source: host]
+    [Destination: 1.1.0]
+    URB id: 0xffff8aff86986180
+    URB type: URB_SUBMIT ('S')
+    URB transfer type: URB_CONTROL (0x02)
+    Endpoint: 0x80, Direction: IN
+        1... .... = Direction: IN (1)
+        .... 0000 = Endpoint number: 0
+    Device: 1
+    URB bus id: 1
+    Device setup request: relevant ('\0')
+    Data: not present ('<')
+    URB sec: 1797438047
+    URB usec: 282946
+    URB status: Operation now in progress (-EINPROGRESS) (-115)
+    URB length [bytes]: 4
+    Data length [bytes]: 0
+    Interval: 0
+    Start frame: 0
+    Copy of Transfer Flags: 0x00000200, Dir IN
+        .... .... .... .... .... .... .... ...0 = Short not OK: False
+        .... .... .... .... .... .... .... ..0. = ISO ASAP: False
+        .... .... .... .... .... .... .... .0.. = No transfer DMA map: False
+        .... .... .... .... .... .... ..0. .... = No FSBR: False
+        .... .... .... .... .... .... .0.. .... = Zero Packet: False
+        .... .... .... .... .... .... 0... .... = No Interrupt: False
+        .... .... .... .... .... ...0 .... .... = Free Buffer: False
+        .... .... .... .... .... ..1. .... .... = Dir IN: True
+        .... .... .... ...0 .... .... .... .... = DMA Map Single: False
+        .... .... .... ..0. .... .... .... .... = DMA Map Page: False
+        .... .... .... .0.. .... .... .... .... = DMA Map SG: False
+        .... .... .... 0... .... .... .... .... = Map Local: False
+        .... .... ...0 .... .... .... .... .... = Setup Map Single: False
+        .... .... ..0. .... .... .... .... .... = Setup Map Local: False
+        .... .... .0.. .... .... .... .... .... = DMA S-G Combined: False
+        .... .... 0... .... .... .... .... .... = Aligned Temp Buffer: False
+    Number of ISO descriptors: 0
+    [bInterfaceClass: Unknown (0xffff)]
+Setup Data
+    bmRequestType: 0xa3
+        1... .... = Direction: Device-to-host
+        .01. .... = Type: Class (0x1)
+        ...0 0011 = Recipient: Other (0x03)
+    bRequest: GET_STATUS (0x00)
+    wValue: 0x0000
+        (zero): 0
+    wIndex: 8
+        Port: 8
+    wLength: 4
+
+Frame 44: Packet, 68 bytes on wire (544 bits), 68 bytes captured (544 bits) on interface usbmon1, id 0
+    Section number: 1
+    Interface id: 0 (usbmon1)
+        Interface name: usbmon1
+        Interface description: USB monitor
+    Encapsulation type: USB packets with Linux header and padding (115)
+    Arrival Time: Dec 16, 2026 17:20:47.283001000 CET
+    UTC Arrival Time: Dec 16, 2026 16:20:47.283001000 UTC
+    Epoch Arrival Time: 1797438047.283001000
+    [Time shift for this packet: 0.000000000 seconds]
+    [Time delta from previous captured frame: 55.000 microseconds]
+    [Time delta from previous displayed frame: 55.000 microseconds]
+    [Time since reference or first frame: 89.880000 milliseconds]
+    Frame Number: 44
+    Frame Length: 68 bytes (544 bits)
+    Capture Length: 68 bytes (544 bits)
+    [Frame is marked: False]
+    [Frame is ignored: False]
+    [Protocols in frame: usb:usbhub]
+    Character encoding: ASCII (0)
+USB URB
+    [Source: 1.1.0]
+    [Destination: host]
+    URB id: 0xffff8aff86986180
+    URB type: URB_COMPLETE ('C')
+    URB transfer type: URB_CONTROL (0x02)
+    Endpoint: 0x80, Direction: IN
+        1... .... = Direction: IN (1)
+        .... 0000 = Endpoint number: 0
+    Device: 1
+    URB bus id: 1
+    Device setup request: not relevant ('-')
+    Data: present ('\0')
+    URB sec: 1797438047
+    URB usec: 283001
+    URB status: Success (0)
+    URB length [bytes]: 4
+    Data length [bytes]: 4
+    [Request in: 43]
+    [Time from request: 55.000 microseconds]
+    Unused Setup Header
+    Interval: 0
+    Start frame: 0
+    Copy of Transfer Flags: 0x00000200, Dir IN
+        .... .... .... .... .... .... .... ...0 = Short not OK: False
+        .... .... .... .... .... .... .... ..0. = ISO ASAP: False
+        .... .... .... .... .... .... .... .0.. = No transfer DMA map: False
+        .... .... .... .... .... .... ..0. .... = No FSBR: False
+        .... .... .... .... .... .... .0.. .... = Zero Packet: False
+        .... .... .... .... .... .... 0... .... = No Interrupt: False
+        .... .... .... .... .... ...0 .... .... = Free Buffer: False
+        .... .... .... .... .... ..1. .... .... = Dir IN: True
+        .... .... .... ...0 .... .... .... .... = DMA Map Single: False
+        .... .... .... ..0. .... .... .... .... = DMA Map Page: False
+        .... .... .... .0.. .... .... .... .... = DMA Map SG: False
+        .... .... .... 0... .... .... .... .... = Map Local: False
+        .... .... ...0 .... .... .... .... .... = Setup Map Single: False
+        .... .... ..0. .... .... .... .... .... = Setup Map Local: False
+        .... .... .0.. .... .... .... .... .... = DMA S-G Combined: False
+        .... .... 0... .... .... .... .... .... = Aligned Temp Buffer: False
+    Number of ISO descriptors: 0
+    [bInterfaceClass: Unknown (0xffff)]
+Port Status: 0x0103, PORT_CONNECTION, PORT_ENABLE, PORT_POWER
+    .... .... .... ...1 = PORT_CONNECTION: True
+    .... .... .... ..1. = PORT_ENABLE: True
+    .... .... .... .0.. = PORT_SUSPEND: False
+    .... .... .... 0... = PORT_OVER_CURRENT: False
+    .... .... ...0 .... = PORT_RESET: False
+    .... ...1 .... .... = PORT_POWER: True
+    .... ..0. .... .... = PORT_LOW_SPEED: False
+    .... .0.. .... .... = PORT_HIGH_SPEED: False
+    .... 0... .... .... = PORT_TEST: False
+    ...0 .... .... .... = PORT_INDICATOR: Default colors
+Port Change: 0x0004, C_PORT_SUSPEND
+    .... .... .... ...0 = C_PORT_CONNECTION: False
+    .... .... .... ..0. = C_PORT_ENABLE: False
+    .... .... .... .1.. = C_PORT_SUSPEND: True
+    .... .... .... 0... = C_PORT_OVER_CURRENT: False
+    .... .... ...0 .... = C_PORT_RESET: False
+
+Frame 45: Packet, 64 bytes on wire (512 bits), 64 bytes captured (512 bits) on interface usbmon1, id 0
+    Section number: 1
+    Interface id: 0 (usbmon1)
+        Interface name: usbmon1
+        Interface description: USB monitor
+    Encapsulation type: USB packets with Linux header and padding (115)
+    Arrival Time: Dec 16, 2026 17:20:47.283020000 CET
+    UTC Arrival Time: Dec 16, 2026 16:20:47.283020000 UTC
+    Epoch Arrival Time: 1797438047.283020000
+    [Time shift for this packet: 0.000000000 seconds]
+    [Time delta from previous captured frame: 19.000 microseconds]
+    [Time delta from previous displayed frame: 19.000 microseconds]
+    [Time since reference or first frame: 89.899000 milliseconds]
+    Frame Number: 45
+    Frame Length: 64 bytes (512 bits)
+    Capture Length: 64 bytes (512 bits)
+    [Frame is marked: False]
+    [Frame is ignored: False]
+    [Protocols in frame: usb:usbhub]
+    Character encoding: ASCII (0)
+USB URB
+    [Source: host]
+    [Destination: 1.1.0]
+    URB id: 0xffff8aff86986180
+    URB type: URB_SUBMIT ('S')
+    URB transfer type: URB_CONTROL (0x02)
+    Endpoint: 0x00, Direction: OUT
+        0... .... = Direction: OUT (0)
+        .... 0000 = Endpoint number: 0
+    Device: 1
+    URB bus id: 1
+    Device setup request: relevant ('\0')
+    Data: present ('\0')
+    URB sec: 1797438047
+    URB usec: 283020
+    URB status: Operation now in progress (-EINPROGRESS) (-115)
+    URB length [bytes]: 0
+    Data length [bytes]: 0
+    Interval: 0
+    Start frame: 0
+    Copy of Transfer Flags: 0x00000000
+        .... .... .... .... .... .... .... ...0 = Short not OK: False
+        .... .... .... .... .... .... .... ..0. = ISO ASAP: False
+        .... .... .... .... .... .... .... .0.. = No transfer DMA map: False
+        .... .... .... .... .... .... ..0. .... = No FSBR: False
+        .... .... .... .... .... .... .0.. .... = Zero Packet: False
+        .... .... .... .... .... .... 0... .... = No Interrupt: False
+        .... .... .... .... .... ...0 .... .... = Free Buffer: False
+        .... .... .... .... .... ..0. .... .... = Dir IN: False
+        .... .... .... ...0 .... .... .... .... = DMA Map Single: False
+        .... .... .... ..0. .... .... .... .... = DMA Map Page: False
+        .... .... .... .0.. .... .... .... .... = DMA Map SG: False
+        .... .... .... 0... .... .... .... .... = Map Local: False
+        .... .... ...0 .... .... .... .... .... = Setup Map Single: False
+        .... .... ..0. .... .... .... .... .... = Setup Map Local: False
+        .... .... .0.. .... .... .... .... .... = DMA S-G Combined: False
+        .... .... 0... .... .... .... .... .... = Aligned Temp Buffer: False
+    Number of ISO descriptors: 0
+    [bInterfaceClass: Unknown (0xffff)]
+Setup Data
+    bmRequestType: 0x23
+        0... .... = Direction: Host-to-device
+        .01. .... = Type: Class (0x1)
+        ...0 0011 = Recipient: Other (0x03)
+    bRequest: CLEAR_FEATURE (0x01)
+    wValue: 0x0012
+        PortFeatureSelector: C_PORT_SUSPEND (18)
+    wIndex: 8
+        Port: 8
+        PortSelector: 0
+    wLength: 0
+        (zero): 0
+
+Frame 46: Packet, 64 bytes on wire (512 bits), 64 bytes captured (512 bits) on interface usbmon1, id 0
+    Section number: 1
+    Interface id: 0 (usbmon1)
+        Interface name: usbmon1
+        Interface description: USB monitor
+    Encapsulation type: USB packets with Linux header and padding (115)
+    Arrival Time: Dec 16, 2026 17:20:47.283044000 CET
+    UTC Arrival Time: Dec 16, 2026 16:20:47.283044000 UTC
+    Epoch Arrival Time: 1797438047.283044000
+    [Time shift for this packet: 0.000000000 seconds]
+    [Time delta from previous captured frame: 24.000 microseconds]
+    [Time delta from previous displayed frame: 24.000 microseconds]
+    [Time since reference or first frame: 89.923000 milliseconds]
+    Frame Number: 46
+    Frame Length: 64 bytes (512 bits)
+    Capture Length: 64 bytes (512 bits)
+    [Frame is marked: False]
+    [Frame is ignored: False]
+    [Protocols in frame: usb]
+    Character encoding: ASCII (0)
+USB URB
+    [Source: 1.1.0]
+    [Destination: host]
+    URB id: 0xffff8aff86986180
+    URB type: URB_COMPLETE ('C')
+    URB transfer type: URB_CONTROL (0x02)
+    Endpoint: 0x00, Direction: OUT
+        0... .... = Direction: OUT (0)
+        .... 0000 = Endpoint number: 0
+    Device: 1
+    URB bus id: 1
+    Device setup request: not relevant ('-')
+    Data: not present ('>')
+    URB sec: 1797438047
+    URB usec: 283044
+    URB status: Success (0)
+    URB length [bytes]: 0
+    Data length [bytes]: 0
+    [Request in: 45]
+    [Time from request: 24.000 microseconds]
+    Unused Setup Header
+    Interval: 0
+    Start frame: 0
+    Copy of Transfer Flags: 0x00000000
+        .... .... .... .... .... .... .... ...0 = Short not OK: False
+        .... .... .... .... .... .... .... ..0. = ISO ASAP: False
+        .... .... .... .... .... .... .... .0.. = No transfer DMA map: False
+        .... .... .... .... .... .... ..0. .... = No FSBR: False
+        .... .... .... .... .... .... .0.. .... = Zero Packet: False
+        .... .... .... .... .... .... 0... .... = No Interrupt: False
+        .... .... .... .... .... ...0 .... .... = Free Buffer: False
+        .... .... .... .... .... ..0. .... .... = Dir IN: False
+        .... .... .... ...0 .... .... .... .... = DMA Map Single: False
+        .... .... .... ..0. .... .... .... .... = DMA Map Page: False
+        .... .... .... .0.. .... .... .... .... = DMA Map SG: False
+        .... .... .... 0... .... .... .... .... = Map Local: False
+        .... .... ...0 .... .... .... .... .... = Setup Map Single: False
+        .... .... ..0. .... .... .... .... .... = Setup Map Local: False
+        .... .... .0.. .... .... .... .... .... = DMA S-G Combined: False
+        .... .... 0... .... .... .... .... .... = Aligned Temp Buffer: False
+    Number of ISO descriptors: 0
+    [bInterfaceClass: Unknown (0xffff)]
+
+Frame 52: Packet, 64 bytes on wire (512 bits), 64 bytes captured (512 bits) on interface usbmon1, id 0
+    Section number: 1
+    Interface id: 0 (usbmon1)
+        Interface name: usbmon1
+        Interface description: USB monitor
+    Encapsulation type: USB packets with Linux header and padding (115)
+    Arrival Time: Dec 16, 2026 17:20:47.294203000 CET
+    UTC Arrival Time: Dec 16, 2026 16:20:47.294203000 UTC
+    Epoch Arrival Time: 1797438047.294203000
+    [Time shift for this packet: 0.000000000 seconds]
+    [Time delta from previous captured frame: 26.000 microseconds]
+    [Time delta from previous displayed frame: 11.159000 milliseconds]
+    [Time since reference or first frame: 101.082000 milliseconds]
+    Frame Number: 52
+    Frame Length: 64 bytes (512 bits)
+    Capture Length: 64 bytes (512 bits)
+    [Frame is marked: False]
+    [Frame is ignored: False]
+    [Protocols in frame: usb:usbhub]
+    Character encoding: ASCII (0)
+USB URB
+    [Source: host]
+    [Destination: 1.1.0]
+    URB id: 0xffff8aff8d435840
+    URB type: URB_SUBMIT ('S')
+    URB transfer type: URB_CONTROL (0x02)
+    Endpoint: 0x80, Direction: IN
+        1... .... = Direction: IN (1)
+        .... 0000 = Endpoint number: 0
+    Device: 1
+    URB bus id: 1
+    Device setup request: relevant ('\0')
+    Data: not present ('<')
+    URB sec: 1797438047
+    URB usec: 294203
+    URB status: Operation now in progress (-EINPROGRESS) (-115)
+    URB length [bytes]: 4
+    Data length [bytes]: 0
+    Interval: 0
+    Start frame: 0
+    Copy of Transfer Flags: 0x00000200, Dir IN
+        .... .... .... .... .... .... .... ...0 = Short not OK: False
+        .... .... .... .... .... .... .... ..0. = ISO ASAP: False
+        .... .... .... .... .... .... .... .0.. = No transfer DMA map: False
+        .... .... .... .... .... .... ..0. .... = No FSBR: False
+        .... .... .... .... .... .... .0.. .... = Zero Packet: False
+        .... .... .... .... .... .... 0... .... = No Interrupt: False
+        .... .... .... .... .... ...0 .... .... = Free Buffer: False
+        .... .... .... .... .... ..1. .... .... = Dir IN: True
+        .... .... .... ...0 .... .... .... .... = DMA Map Single: False
+        .... .... .... ..0. .... .... .... .... = DMA Map Page: False
+        .... .... .... .0.. .... .... .... .... = DMA Map SG: False
+        .... .... .... 0... .... .... .... .... = Map Local: False
+        .... .... ...0 .... .... .... .... .... = Setup Map Single: False
+        .... .... ..0. .... .... .... .... .... = Setup Map Local: False
+        .... .... .0.. .... .... .... .... .... = DMA S-G Combined: False
+        .... .... 0... .... .... .... .... .... = Aligned Temp Buffer: False
+    Number of ISO descriptors: 0
+    [bInterfaceClass: Unknown (0xffff)]
+Setup Data
+    bmRequestType: 0xa3
+        1... .... = Direction: Device-to-host
+        .01. .... = Type: Class (0x1)
+        ...0 0011 = Recipient: Other (0x03)
+    bRequest: GET_STATUS (0x00)
+    wValue: 0x0000
+        (zero): 0
+    wIndex: 8
+        Port: 8
+    wLength: 4
+
+Frame 53: Packet, 68 bytes on wire (544 bits), 68 bytes captured (544 bits) on interface usbmon1, id 0
+    Section number: 1
+    Interface id: 0 (usbmon1)
+        Interface name: usbmon1
+        Interface description: USB monitor
+    Encapsulation type: USB packets with Linux header and padding (115)
+    Arrival Time: Dec 16, 2026 17:20:47.294229000 CET
+    UTC Arrival Time: Dec 16, 2026 16:20:47.294229000 UTC
+    Epoch Arrival Time: 1797438047.294229000
+    [Time shift for this packet: 0.000000000 seconds]
+    [Time delta from previous captured frame: 26.000 microseconds]
+    [Time delta from previous displayed frame: 26.000 microseconds]
+    [Time since reference or first frame: 101.108000 milliseconds]
+    Frame Number: 53
+    Frame Length: 68 bytes (544 bits)
+    Capture Length: 68 bytes (544 bits)
+    [Frame is marked: False]
+    [Frame is ignored: False]
+    [Protocols in frame: usb:usbhub]
+    Character encoding: ASCII (0)
+USB URB
+    [Source: 1.1.0]
+    [Destination: host]
+    URB id: 0xffff8aff8d435840
+    URB type: URB_COMPLETE ('C')
+    URB transfer type: URB_CONTROL (0x02)
+    Endpoint: 0x80, Direction: IN
+        1... .... = Direction: IN (1)
+        .... 0000 = Endpoint number: 0
+    Device: 1
+    URB bus id: 1
+    Device setup request: not relevant ('-')
+    Data: present ('\0')
+    URB sec: 1797438047
+    URB usec: 294229
+    URB status: Success (0)
+    URB length [bytes]: 4
+    Data length [bytes]: 4
+    [Request in: 52]
+    [Time from request: 26.000 microseconds]
+    Unused Setup Header
+    Interval: 0
+    Start frame: 0
+    Copy of Transfer Flags: 0x00000200, Dir IN
+        .... .... .... .... .... .... .... ...0 = Short not OK: False
+        .... .... .... .... .... .... .... ..0. = ISO ASAP: False
+        .... .... .... .... .... .... .... .0.. = No transfer DMA map: False
+        .... .... .... .... .... .... ..0. .... = No FSBR: False
+        .... .... .... .... .... .... .0.. .... = Zero Packet: False
+        .... .... .... .... .... .... 0... .... = No Interrupt: False
+        .... .... .... .... .... ...0 .... .... = Free Buffer: False
+        .... .... .... .... .... ..1. .... .... = Dir IN: True
+        .... .... .... ...0 .... .... .... .... = DMA Map Single: False
+        .... .... .... ..0. .... .... .... .... = DMA Map Page: False
+        .... .... .... .0.. .... .... .... .... = DMA Map SG: False
+        .... .... .... 0... .... .... .... .... = Map Local: False
+        .... .... ...0 .... .... .... .... .... = Setup Map Single: False
+        .... .... ..0. .... .... .... .... .... = Setup Map Local: False
+        .... .... .0.. .... .... .... .... .... = DMA S-G Combined: False
+        .... .... 0... .... .... .... .... .... = Aligned Temp Buffer: False
+    Number of ISO descriptors: 0
+    [bInterfaceClass: Unknown (0xffff)]
+Port Status: 0x0103, PORT_CONNECTION, PORT_ENABLE, PORT_POWER
+    .... .... .... ...1 = PORT_CONNECTION: True
+    .... .... .... ..1. = PORT_ENABLE: True
+    .... .... .... .0.. = PORT_SUSPEND: False
+    .... .... .... 0... = PORT_OVER_CURRENT: False
+    .... .... ...0 .... = PORT_RESET: False
+    .... ...1 .... .... = PORT_POWER: True
+    .... ..0. .... .... = PORT_LOW_SPEED: False
+    .... .0.. .... .... = PORT_HIGH_SPEED: False
+    .... 0... .... .... = PORT_TEST: False
+    ...0 .... .... .... = PORT_INDICATOR: Default colors
+Port Change: 0x0000
+    .... .... .... ...0 = C_PORT_CONNECTION: False
+    .... .... .... ..0. = C_PORT_ENABLE: False
+    .... .... .... .0.. = C_PORT_SUSPEND: False
+    .... .... .... 0... = C_PORT_OVER_CURRENT: False
+    .... .... ...0 .... = C_PORT_RESET: False
+
+Frame 87: Packet, 64 bytes on wire (512 bits), 64 bytes captured (512 bits) on interface usbmon1, id 0
+    Section number: 1
+    Interface id: 0 (usbmon1)
+        Interface name: usbmon1
+        Interface description: USB monitor
+    Encapsulation type: USB packets with Linux header and padding (115)
+    Arrival Time: Dec 16, 2026 17:20:47.349627000 CET
+    UTC Arrival Time: Dec 16, 2026 16:20:47.349627000 UTC
+    Epoch Arrival Time: 1797438047.349627000
+    [Time shift for this packet: 0.000000000 seconds]
+    [Time delta from previous captured frame: 168.000 microseconds]
+    [Time delta from previous displayed frame: 55.398000 milliseconds]
+    [Time since reference or first frame: 156.506000 milliseconds]
+    Frame Number: 87
+    Frame Length: 64 bytes (512 bits)
+    Capture Length: 64 bytes (512 bits)
+    [Frame is marked: False]
+    [Frame is ignored: False]
+    [Protocols in frame: usb]
+    Character encoding: ASCII (0)
+USB URB
+    [Source: host]
+    [Destination: 1.1.0]
+    URB id: 0xffff8aff83bb6840
+    URB type: URB_SUBMIT ('S')
+    URB transfer type: URB_CONTROL (0x02)
+    Endpoint: 0x80, Direction: IN
+        1... .... = Direction: IN (1)
+        .... 0000 = Endpoint number: 0
+    Device: 1
+    URB bus id: 1
+    Device setup request: relevant ('\0')
+    Data: not present ('<')
+    URB sec: 1797438047
+    URB usec: 349627
+    URB status: Operation now in progress (-EINPROGRESS) (-115)
+    URB length [bytes]: 18
+    Data length [bytes]: 0
+    Interval: 0
+    Start frame: 0
+    Copy of Transfer Flags: 0x00000200, Dir IN
+        .... .... .... .... .... .... .... ...0 = Short not OK: False
+        .... .... .... .... .... .... .... ..0. = ISO ASAP: False
+        .... .... .... .... .... .... .... .0.. = No transfer DMA map: False
+        .... .... .... .... .... .... ..0. .... = No FSBR: False
+        .... .... .... .... .... .... .0.. .... = Zero Packet: False
+        .... .... .... .... .... .... 0... .... = No Interrupt: False
+        .... .... .... .... .... ...0 .... .... = Free Buffer: False
+        .... .... .... .... .... ..1. .... .... = Dir IN: True
+        .... .... .... ...0 .... .... .... .... = DMA Map Single: False
+        .... .... .... ..0. .... .... .... .... = DMA Map Page: False
+        .... .... .... .0.. .... .... .... .... = DMA Map SG: False
+        .... .... .... 0... .... .... .... .... = Map Local: False
+        .... .... ...0 .... .... .... .... .... = Setup Map Single: False
+        .... .... ..0. .... .... .... .... .... = Setup Map Local: False
+        .... .... .0.. .... .... .... .... .... = DMA S-G Combined: False
+        .... .... 0... .... .... .... .... .... = Aligned Temp Buffer: False
+    Number of ISO descriptors: 0
+Setup Data
+    bmRequestType: 0x80
+        1... .... = Direction: Device-to-host
+        .00. .... = Type: Standard (0x0)
+        ...0 0000 = Recipient: Device (0x00)
+    bRequest: GET DESCRIPTOR (6)
+    Descriptor Index: 0x00
+    bDescriptorType: DEVICE (0x01)
+    Language Id: no language specified (0x0000)
+    wLength: 18
+
+Frame 88: Packet, 82 bytes on wire (656 bits), 82 bytes captured (656 bits) on interface usbmon1, id 0
+    Section number: 1
+    Interface id: 0 (usbmon1)
+        Interface name: usbmon1
+        Interface description: USB monitor
+    Encapsulation type: USB packets with Linux header and padding (115)
+    Arrival Time: Dec 16, 2026 17:20:47.349663000 CET
+    UTC Arrival Time: Dec 16, 2026 16:20:47.349663000 UTC
+    Epoch Arrival Time: 1797438047.349663000
+    [Time shift for this packet: 0.000000000 seconds]
+    [Time delta from previous captured frame: 36.000 microseconds]
+    [Time delta from previous displayed frame: 36.000 microseconds]
+    [Time since reference or first frame: 156.542000 milliseconds]
+    Frame Number: 88
+    Frame Length: 82 bytes (656 bits)
+    Capture Length: 82 bytes (656 bits)
+    [Frame is marked: False]
+    [Frame is ignored: False]
+    [Protocols in frame: usb]
+    Character encoding: ASCII (0)
+USB URB
+    [Source: 1.1.0]
+    [Destination: host]
+    URB id: 0xffff8aff83bb6840
+    URB type: URB_COMPLETE ('C')
+    URB transfer type: URB_CONTROL (0x02)
+    Endpoint: 0x80, Direction: IN
+        1... .... = Direction: IN (1)
+        .... 0000 = Endpoint number: 0
+    Device: 1
+    URB bus id: 1
+    Device setup request: not relevant ('-')
+    Data: present ('\0')
+    URB sec: 1797438047
+    URB usec: 349663
+    URB status: Success (0)
+    URB length [bytes]: 18
+    Data length [bytes]: 18
+    [Request in: 87]
+    [Time from request: 36.000 microseconds]
+    Unused Setup Header
+    Interval: 0
+    Start frame: 0
+    Copy of Transfer Flags: 0x00000200, Dir IN
+        .... .... .... .... .... .... .... ...0 = Short not OK: False
+        .... .... .... .... .... .... .... ..0. = ISO ASAP: False
+        .... .... .... .... .... .... .... .0.. = No transfer DMA map: False
+        .... .... .... .... .... .... ..0. .... = No FSBR: False
+        .... .... .... .... .... .... .0.. .... = Zero Packet: False
+        .... .... .... .... .... .... 0... .... = No Interrupt: False
+        .... .... .... .... .... ...0 .... .... = Free Buffer: False
+        .... .... .... .... .... ..1. .... .... = Dir IN: True
+        .... .... .... ...0 .... .... .... .... = DMA Map Single: False
+        .... .... .... ..0. .... .... .... .... = DMA Map Page: False
+        .... .... .... .0.. .... .... .... .... = DMA Map SG: False
+        .... .... .... 0... .... .... .... .... = Map Local: False
+        .... .... ...0 .... .... .... .... .... = Setup Map Single: False
+        .... .... ..0. .... .... .... .... .... = Setup Map Local: False
+        .... .... .0.. .... .... .... .... .... = DMA S-G Combined: False
+        .... .... 0... .... .... .... .... .... = Aligned Temp Buffer: False
+    Number of ISO descriptors: 0
+DEVICE DESCRIPTOR
+    bLength: 18
+    bDescriptorType: 0x01 (DEVICE)
+    bcdUSB: 0x0200
+    bDeviceClass: Hub (0x09)
+    bDeviceSubClass: 0
+    bDeviceProtocol: 1 (Hi-speed hub with single TT)
+    bMaxPacketSize0: 64
+    idVendor: Linux Foundation (0x1d6b)
+    idProduct: 2.0 root hub (0x0002)
+    bcdDevice: 0x0702
+    iManufacturer: 3
+    iProduct: 2
+    iSerialNumber: 1
+    bNumConfigurations: 1
+
+Frame 89: Packet, 64 bytes on wire (512 bits), 64 bytes captured (512 bits) on interface usbmon1, id 0
+    Section number: 1
+    Interface id: 0 (usbmon1)
+        Interface name: usbmon1
+        Interface description: USB monitor
+    Encapsulation type: USB packets with Linux header and padding (115)
+    Arrival Time: Dec 16, 2026 17:20:47.349684000 CET
+    UTC Arrival Time: Dec 16, 2026 16:20:47.349684000 UTC
+    Epoch Arrival Time: 1797438047.349684000
+    [Time shift for this packet: 0.000000000 seconds]
+    [Time delta from previous captured frame: 21.000 microseconds]
+    [Time delta from previous displayed frame: 21.000 microseconds]
+    [Time since reference or first frame: 156.563000 milliseconds]
+    Frame Number: 89
+    Frame Length: 64 bytes (512 bits)
+    Capture Length: 64 bytes (512 bits)
+    [Frame is marked: False]
+    [Frame is ignored: False]
+    [Protocols in frame: usb]
+    Character encoding: ASCII (0)
+USB URB
+    [Source: host]
+    [Destination: 1.1.0]
+    URB id: 0xffff8aff83bb6840
+    URB type: URB_SUBMIT ('S')
+    URB transfer type: URB_CONTROL (0x02)
+    Endpoint: 0x80, Direction: IN
+        1... .... = Direction: IN (1)
+        .... 0000 = Endpoint number: 0
+    Device: 1
+    URB bus id: 1
+    Device setup request: relevant ('\0')
+    Data: not present ('<')
+    URB sec: 1797438047
+    URB usec: 349684
+    URB status: Operation now in progress (-EINPROGRESS) (-115)
+    URB length [bytes]: 9
+    Data length [bytes]: 0
+    Interval: 0
+    Start frame: 0
+    Copy of Transfer Flags: 0x00000200, Dir IN
+        .... .... .... .... .... .... .... ...0 = Short not OK: False
+        .... .... .... .... .... .... .... ..0. = ISO ASAP: False
+        .... .... .... .... .... .... .... .0.. = No transfer DMA map: False
+        .... .... .... .... .... .... ..0. .... = No FSBR: False
+        .... .... .... .... .... .... .0.. .... = Zero Packet: False
+        .... .... .... .... .... .... 0... .... = No Interrupt: False
+        .... .... .... .... .... ...0 .... .... = Free Buffer: False
+        .... .... .... .... .... ..1. .... .... = Dir IN: True
+        .... .... .... ...0 .... .... .... .... = DMA Map Single: False
+        .... .... .... ..0. .... .... .... .... = DMA Map Page: False
+        .... .... .... .0.. .... .... .... .... = DMA Map SG: False
+        .... .... .... 0... .... .... .... .... = Map Local: False
+        .... .... ...0 .... .... .... .... .... = Setup Map Single: False
+        .... .... ..0. .... .... .... .... .... = Setup Map Local: False
+        .... .... .0.. .... .... .... .... .... = DMA S-G Combined: False
+        .... .... 0... .... .... .... .... .... = Aligned Temp Buffer: False
+    Number of ISO descriptors: 0
+Setup Data
+    bmRequestType: 0x80
+        1... .... = Direction: Device-to-host
+        .00. .... = Type: Standard (0x0)
+        ...0 0000 = Recipient: Device (0x00)
+    bRequest: GET DESCRIPTOR (6)
+    Descriptor Index: 0x00
+    bDescriptorType: CONFIGURATION (0x02)
+    Language Id: no language specified (0x0000)
+    wLength: 9
+
+Frame 90: Packet, 73 bytes on wire (584 bits), 73 bytes captured (584 bits) on interface usbmon1, id 0
+    Section number: 1
+    Interface id: 0 (usbmon1)
+        Interface name: usbmon1
+        Interface description: USB monitor
+    Encapsulation type: USB packets with Linux header and padding (115)
+    Arrival Time: Dec 16, 2026 17:20:47.349703000 CET
+    UTC Arrival Time: Dec 16, 2026 16:20:47.349703000 UTC
+    Epoch Arrival Time: 1797438047.349703000
+    [Time shift for this packet: 0.000000000 seconds]
+    [Time delta from previous captured frame: 19.000 microseconds]
+    [Time delta from previous displayed frame: 19.000 microseconds]
+    [Time since reference or first frame: 156.582000 milliseconds]
+    Frame Number: 90
+    Frame Length: 73 bytes (584 bits)
+    Capture Length: 73 bytes (584 bits)
+    [Frame is marked: False]
+    [Frame is ignored: False]
+    [Protocols in frame: usb]
+    Character encoding: ASCII (0)
+USB URB
+    [Source: 1.1.0]
+    [Destination: host]
+    URB id: 0xffff8aff83bb6840
+    URB type: URB_COMPLETE ('C')
+    URB transfer type: URB_CONTROL (0x02)
+    Endpoint: 0x80, Direction: IN
+        1... .... = Direction: IN (1)
+        .... 0000 = Endpoint number: 0
+    Device: 1
+    URB bus id: 1
+    Device setup request: not relevant ('-')
+    Data: present ('\0')
+    URB sec: 1797438047
+    URB usec: 349703
+    URB status: Success (0)
+    URB length [bytes]: 9
+    Data length [bytes]: 9
+    [Request in: 89]
+    [Time from request: 19.000 microseconds]
+    Unused Setup Header
+    Interval: 0
+    Start frame: 0
+    Copy of Transfer Flags: 0x00000200, Dir IN
+        .... .... .... .... .... .... .... ...0 = Short not OK: False
+        .... .... .... .... .... .... .... ..0. = ISO ASAP: False
+        .... .... .... .... .... .... .... .0.. = No transfer DMA map: False
+        .... .... .... .... .... .... ..0. .... = No FSBR: False
+        .... .... .... .... .... .... .0.. .... = Zero Packet: False
+        .... .... .... .... .... .... 0... .... = No Interrupt: False
+        .... .... .... .... .... ...0 .... .... = Free Buffer: False
+        .... .... .... .... .... ..1. .... .... = Dir IN: True
+        .... .... .... ...0 .... .... .... .... = DMA Map Single: False
+        .... .... .... ..0. .... .... .... .... = DMA Map Page: False
+        .... .... .... .0.. .... .... .... .... = DMA Map SG: False
+        .... .... .... 0... .... .... .... .... = Map Local: False
+        .... .... ...0 .... .... .... .... .... = Setup Map Single: False
+        .... .... ..0. .... .... .... .... .... = Setup Map Local: False
+        .... .... .0.. .... .... .... .... .... = DMA S-G Combined: False
+        .... .... 0... .... .... .... .... .... = Aligned Temp Buffer: False
+    Number of ISO descriptors: 0
+CONFIGURATION DESCRIPTOR
+    bLength: 9
+    bDescriptorType: 0x02 (CONFIGURATION)
+    wTotalLength: 25
+    bNumInterfaces: 1
+    bConfigurationValue: 1
+    iConfiguration: 0
+    Configuration bmAttributes: 0xe0  SELF-POWERED  REMOTE-WAKEUP
+        1... .... = Must be 1: Must be 1 for USB 1.1 and higher
+        .1.. .... = Self-Powered: This device is SELF-POWERED
+        ..1. .... = Remote Wakeup: This device supports REMOTE WAKEUP
+    bMaxPower: 0  (0mA)
+
+Frame 91: Packet, 64 bytes on wire (512 bits), 64 bytes captured (512 bits) on interface usbmon1, id 0
+    Section number: 1
+    Interface id: 0 (usbmon1)
+        Interface name: usbmon1
+        Interface description: USB monitor
+    Encapsulation type: USB packets with Linux header and padding (115)
+    Arrival Time: Dec 16, 2026 17:20:47.349809000 CET
+    UTC Arrival Time: Dec 16, 2026 16:20:47.349809000 UTC
+    Epoch Arrival Time: 1797438047.349809000
+    [Time shift for this packet: 0.000000000 seconds]
+    [Time delta from previous captured frame: 106.000 microseconds]
+    [Time delta from previous displayed frame: 106.000 microseconds]
+    [Time since reference or first frame: 156.688000 milliseconds]
+    Frame Number: 91
+    Frame Length: 64 bytes (512 bits)
+    Capture Length: 64 bytes (512 bits)
+    [Frame is marked: False]
+    [Frame is ignored: False]
+    [Protocols in frame: usb]
+    Character encoding: ASCII (0)
+USB URB
+    [Source: host]
+    [Destination: 1.1.0]
+    URB id: 0xffff8aff83bb6840
+    URB type: URB_SUBMIT ('S')
+    URB transfer type: URB_CONTROL (0x02)
+    Endpoint: 0x80, Direction: IN
+        1... .... = Direction: IN (1)
+        .... 0000 = Endpoint number: 0
+    Device: 1
+    URB bus id: 1
+    Device setup request: relevant ('\0')
+    Data: not present ('<')
+    URB sec: 1797438047
+    URB usec: 349809
+    URB status: Operation now in progress (-EINPROGRESS) (-115)
+    URB length [bytes]: 25
+    Data length [bytes]: 0
+    Interval: 0
+    Start frame: 0
+    Copy of Transfer Flags: 0x00000200, Dir IN
+        .... .... .... .... .... .... .... ...0 = Short not OK: False
+        .... .... .... .... .... .... .... ..0. = ISO ASAP: False
+        .... .... .... .... .... .... .... .0.. = No transfer DMA map: False
+        .... .... .... .... .... .... ..0. .... = No FSBR: False
+        .... .... .... .... .... .... .0.. .... = Zero Packet: False
+        .... .... .... .... .... .... 0... .... = No Interrupt: False
+        .... .... .... .... .... ...0 .... .... = Free Buffer: False
+        .... .... .... .... .... ..1. .... .... = Dir IN: True
+        .... .... .... ...0 .... .... .... .... = DMA Map Single: False
+        .... .... .... ..0. .... .... .... .... = DMA Map Page: False
+        .... .... .... .0.. .... .... .... .... = DMA Map SG: False
+        .... .... .... 0... .... .... .... .... = Map Local: False
+        .... .... ...0 .... .... .... .... .... = Setup Map Single: False
+        .... .... ..0. .... .... .... .... .... = Setup Map Local: False
+        .... .... .0.. .... .... .... .... .... = DMA S-G Combined: False
+        .... .... 0... .... .... .... .... .... = Aligned Temp Buffer: False
+    Number of ISO descriptors: 0
+Setup Data
+    bmRequestType: 0x80
+        1... .... = Direction: Device-to-host
+        .00. .... = Type: Standard (0x0)
+        ...0 0000 = Recipient: Device (0x00)
+    bRequest: GET DESCRIPTOR (6)
+    Descriptor Index: 0x00
+    bDescriptorType: CONFIGURATION (0x02)
+    Language Id: no language specified (0x0000)
+    wLength: 25
+
+Frame 92: Packet, 89 bytes on wire (712 bits), 89 bytes captured (712 bits) on interface usbmon1, id 0
+    Section number: 1
+    Interface id: 0 (usbmon1)
+        Interface name: usbmon1
+        Interface description: USB monitor
+    Encapsulation type: USB packets with Linux header and padding (115)
+    Arrival Time: Dec 16, 2026 17:20:47.349847000 CET
+    UTC Arrival Time: Dec 16, 2026 16:20:47.349847000 UTC
+    Epoch Arrival Time: 1797438047.349847000
+    [Time shift for this packet: 0.000000000 seconds]
+    [Time delta from previous captured frame: 38.000 microseconds]
+    [Time delta from previous displayed frame: 38.000 microseconds]
+    [Time since reference or first frame: 156.726000 milliseconds]
+    Frame Number: 92
+    Frame Length: 89 bytes (712 bits)
+    Capture Length: 89 bytes (712 bits)
+    [Frame is marked: False]
+    [Frame is ignored: False]
+    [Protocols in frame: usb]
+    Character encoding: ASCII (0)
+USB URB
+    [Source: 1.1.0]
+    [Destination: host]
+    URB id: 0xffff8aff83bb6840
+    URB type: URB_COMPLETE ('C')
+    URB transfer type: URB_CONTROL (0x02)
+    Endpoint: 0x80, Direction: IN
+        1... .... = Direction: IN (1)
+        .... 0000 = Endpoint number: 0
+    Device: 1
+    URB bus id: 1
+    Device setup request: not relevant ('-')
+    Data: present ('\0')
+    URB sec: 1797438047
+    URB usec: 349847
+    URB status: Success (0)
+    URB length [bytes]: 25
+    Data length [bytes]: 25
+    [Request in: 91]
+    [Time from request: 38.000 microseconds]
+    Unused Setup Header
+    Interval: 0
+    Start frame: 0
+    Copy of Transfer Flags: 0x00000200, Dir IN
+        .... .... .... .... .... .... .... ...0 = Short not OK: False
+        .... .... .... .... .... .... .... ..0. = ISO ASAP: False
+        .... .... .... .... .... .... .... .0.. = No transfer DMA map: False
+        .... .... .... .... .... .... ..0. .... = No FSBR: False
+        .... .... .... .... .... .... .0.. .... = Zero Packet: False
+        .... .... .... .... .... .... 0... .... = No Interrupt: False
+        .... .... .... .... .... ...0 .... .... = Free Buffer: False
+        .... .... .... .... .... ..1. .... .... = Dir IN: True
+        .... .... .... ...0 .... .... .... .... = DMA Map Single: False
+        .... .... .... ..0. .... .... .... .... = DMA Map Page: False
+        .... .... .... .0.. .... .... .... .... = DMA Map SG: False
+        .... .... .... 0... .... .... .... .... = Map Local: False
+        .... .... ...0 .... .... .... .... .... = Setup Map Single: False
+        .... .... ..0. .... .... .... .... .... = Setup Map Local: False
+        .... .... .0.. .... .... .... .... .... = DMA S-G Combined: False
+        .... .... 0... .... .... .... .... .... = Aligned Temp Buffer: False
+    Number of ISO descriptors: 0
+CONFIGURATION DESCRIPTOR
+    bLength: 9
+    bDescriptorType: 0x02 (CONFIGURATION)
+    wTotalLength: 25
+    bNumInterfaces: 1
+    bConfigurationValue: 1
+    iConfiguration: 0
+    Configuration bmAttributes: 0xe0  SELF-POWERED  REMOTE-WAKEUP
+        1... .... = Must be 1: Must be 1 for USB 1.1 and higher
+        .1.. .... = Self-Powered: This device is SELF-POWERED
+        ..1. .... = Remote Wakeup: This device supports REMOTE WAKEUP
+    bMaxPower: 0  (0mA)
+INTERFACE DESCRIPTOR (0.0): class Hub
+    bLength: 9
+    bDescriptorType: 0x04 (INTERFACE)
+    bInterfaceNumber: 0
+    bAlternateSetting: 0
+    bNumEndpoints: 1
+    bInterfaceClass: Hub (0x09)
+    bInterfaceSubClass: 0x00
+    bInterfaceProtocol: 0x00
+    iInterface: 0
+ENDPOINT DESCRIPTOR
+    bLength: 7
+    bDescriptorType: 0x05 (ENDPOINT)
+    bEndpointAddress: 0x81  IN  Endpoint:1
+        1... .... = Direction: IN Endpoint
+        .... 0001 = Endpoint Number: 0x1
+    bmAttributes: 0x03
+        .... ..11 = Transfertype: Interrupt-Transfer (0x3)
+    wMaxPacketSize: 4
+        ...0 0... .... .... = Transactions per microframe: 1 (0)
+        .... .000 0000 0100 = Maximum Packet Size: 4
+    bInterval: 12
+
+Frame 103: Packet, 64 bytes on wire (512 bits), 64 bytes captured (512 bits) on interface usbmon1, id 0
+    Section number: 1
+    Interface id: 0 (usbmon1)
+        Interface name: usbmon1
+        Interface description: USB monitor
+    Encapsulation type: USB packets with Linux header and padding (115)
+    Arrival Time: Dec 16, 2026 17:20:49.755056000 CET
+    UTC Arrival Time: Dec 16, 2026 16:20:49.755056000 UTC
+    Epoch Arrival Time: 1797438049.755056000
+    [Time shift for this packet: 0.000000000 seconds]
+    [Time delta from previous captured frame: 27.000 microseconds]
+    [Time delta from previous displayed frame: 2.405209000 seconds]
+    [Time since reference or first frame: 2.561935000 seconds]
+    Frame Number: 103
+    Frame Length: 64 bytes (512 bits)
+    Capture Length: 64 bytes (512 bits)
+    [Frame is marked: False]
+    [Frame is ignored: False]
+    [Protocols in frame: usb:usbhub]
+    Character encoding: ASCII (0)
+USB URB
+    [Source: host]
+    [Destination: 1.1.0]
+    URB id: 0xffff8aff91234780
+    URB type: URB_SUBMIT ('S')
+    URB transfer type: URB_CONTROL (0x02)
+    Endpoint: 0x00, Direction: OUT
+        0... .... = Direction: OUT (0)
+        .... 0000 = Endpoint number: 0
+    Device: 1
+    URB bus id: 1
+    Device setup request: relevant ('\0')
+    Data: present ('\0')
+    URB sec: 1797438049
+    URB usec: 755056
+    URB status: Operation now in progress (-EINPROGRESS) (-115)
+    URB length [bytes]: 0
+    Data length [bytes]: 0
+    Interval: 0
+    Start frame: 0
+    Copy of Transfer Flags: 0x00000000
+        .... .... .... .... .... .... .... ...0 = Short not OK: False
+        .... .... .... .... .... .... .... ..0. = ISO ASAP: False
+        .... .... .... .... .... .... .... .0.. = No transfer DMA map: False
+        .... .... .... .... .... .... ..0. .... = No FSBR: False
+        .... .... .... .... .... .... .0.. .... = Zero Packet: False
+        .... .... .... .... .... .... 0... .... = No Interrupt: False
+        .... .... .... .... .... ...0 .... .... = Free Buffer: False
+        .... .... .... .... .... ..0. .... .... = Dir IN: False
+        .... .... .... ...0 .... .... .... .... = DMA Map Single: False
+        .... .... .... ..0. .... .... .... .... = DMA Map Page: False
+        .... .... .... .0.. .... .... .... .... = DMA Map SG: False
+        .... .... .... 0... .... .... .... .... = Map Local: False
+        .... .... ...0 .... .... .... .... .... = Setup Map Single: False
+        .... .... ..0. .... .... .... .... .... = Setup Map Local: False
+        .... .... .0.. .... .... .... .... .... = DMA S-G Combined: False
+        .... .... 0... .... .... .... .... .... = Aligned Temp Buffer: False
+    Number of ISO descriptors: 0
+    [bInterfaceClass: Unknown (0xffff)]
+Setup Data
+    bmRequestType: 0x23
+        0... .... = Direction: Host-to-device
+        .01. .... = Type: Class (0x1)
+        ...0 0011 = Recipient: Other (0x03)
+    bRequest: SET_FEATURE (0x03)
+    wValue: 0x0002
+        PortFeatureSelector: PORT_SUSPEND (2)
+    wIndex: 8
+        Port: 8
+        PortSelector: 0
+    wLength: 0
+        (zero): 0
+
+Frame 104: Packet, 64 bytes on wire (512 bits), 64 bytes captured (512 bits) on interface usbmon1, id 0
+    Section number: 1
+    Interface id: 0 (usbmon1)
+        Interface name: usbmon1
+        Interface description: USB monitor
+    Encapsulation type: USB packets with Linux header and padding (115)
+    Arrival Time: Dec 16, 2026 17:20:49.765931000 CET
+    UTC Arrival Time: Dec 16, 2026 16:20:49.765931000 UTC
+    Epoch Arrival Time: 1797438049.765931000
+    [Time shift for this packet: 0.000000000 seconds]
+    [Time delta from previous captured frame: 10.875000 milliseconds]
+    [Time delta from previous displayed frame: 10.875000 milliseconds]
+    [Time since reference or first frame: 2.572810000 seconds]
+    Frame Number: 104
+    Frame Length: 64 bytes (512 bits)
+    Capture Length: 64 bytes (512 bits)
+    [Frame is marked: False]
+    [Frame is ignored: False]
+    [Protocols in frame: usb]
+    Character encoding: ASCII (0)
+USB URB
+    [Source: 1.1.0]
+    [Destination: host]
+    URB id: 0xffff8aff91234780
+    URB type: URB_COMPLETE ('C')
+    URB transfer type: URB_CONTROL (0x02)
+    Endpoint: 0x00, Direction: OUT
+        0... .... = Direction: OUT (0)
+        .... 0000 = Endpoint number: 0
+    Device: 1
+    URB bus id: 1
+    Device setup request: not relevant ('-')
+    Data: not present ('>')
+    URB sec: 1797438049
+    URB usec: 765931
+    URB status: Success (0)
+    URB length [bytes]: 0
+    Data length [bytes]: 0
+    [Request in: 103]
+    [Time from request: 10.875000 milliseconds]
+    Unused Setup Header
+    Interval: 0
+    Start frame: 0
+    Copy of Transfer Flags: 0x00000000
+        .... .... .... .... .... .... .... ...0 = Short not OK: False
+        .... .... .... .... .... .... .... ..0. = ISO ASAP: False
+        .... .... .... .... .... .... .... .0.. = No transfer DMA map: False
+        .... .... .... .... .... .... ..0. .... = No FSBR: False
+        .... .... .... .... .... .... .0.. .... = Zero Packet: False
+        .... .... .... .... .... .... 0... .... = No Interrupt: False
+        .... .... .... .... .... ...0 .... .... = Free Buffer: False
+        .... .... .... .... .... ..0. .... .... = Dir IN: False
+        .... .... .... ...0 .... .... .... .... = DMA Map Single: False
+        .... .... .... ..0. .... .... .... .... = DMA Map Page: False
+        .... .... .... .0.. .... .... .... .... = DMA Map SG: False
+        .... .... .... 0... .... .... .... .... = Map Local: False
+        .... .... ...0 .... .... .... .... .... = Setup Map Single: False
+        .... .... ..0. .... .... .... .... .... = Setup Map Local: False
+        .... .... .0.. .... .... .... .... .... = DMA S-G Combined: False
+        .... .... 0... .... .... .... .... .... = Aligned Temp Buffer: False
+    Number of ISO descriptors: 0
+    [bInterfaceClass: Unknown (0xffff)]
+
