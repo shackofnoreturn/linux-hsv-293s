@@ -64,6 +64,14 @@ python capture_input.py --companion-init --output input-capture-companion-init.j
 
 This clears every button image currently stored on the device. Run it only if you are okay with blanking those screens; the normal capture and `--wake-screen` modes do not clear them.
 
+Newer DeckBridge research identifies USB ID `6603:1014` as the 293V3-family refresh. To test its separate startup profile, use `--mirabox-v3-init`:
+
+```sh
+python capture_input.py --mirabox-v3-init --output input-capture-v3-init.json --capture-seconds 5
+```
+
+This sends `DIS`, `LIG 100`, `CLE all`, then `STP`, and sends `CONNECT` every 8 seconds while the capture runs. It clears all button images. Use it only if you are okay with blanking the screens. It is separate from both `--wake-screen` and the older `--companion-init` profile.
+
 This capture requires only Python's standard library. The discovery test is covered by `python -m unittest discover -s tests -v`.
 
 ## Driver status

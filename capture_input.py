@@ -11,6 +11,7 @@ from pathlib import Path
 import platform
 import select
 import sys
+from threading import Event, Thread
 import time
 from typing import Any
 
@@ -18,6 +19,10 @@ OUTPUT_REPORT_SIZE = 1024
 KEY_MODE_COMMAND = b"\x00CRT\x00\x00MOD\x00\x00\x31"
 HSV293S_WAKE_COMMAND = b"\x00CRT\x00\x00DIS"
 HSV293S_CLEAR_ALL_COMMAND = b"\x00CRT\x00\x00CLE\x00\x00\x00\xff"
+MIRABOX_LIG_100_COMMAND = b"\x00CRT\x00\x00LIG\x00\x00\x64"
+MIRABOX_STP_COMMAND = b"\x00CRT\x00\x00STP"
+MIRABOX_CONNECT_COMMAND = b"\x00CRT\x00\x00CONNECT"
+MIRABOX_HEARTBEAT_SECONDS = 8
 
 
 def _read_text(path: Path) -> str | None:
@@ -179,6 +184,15 @@ def _send_hsv293s_screen_wake(file_descriptor: int) -> int:
     return _send_output_command(file_descriptor, HSV293S_WAKE_COMMAND)
 
 
+def mirabox_v3_init_commands() -> list[tuple[str, bytes]]:
+    return [
+        ("DIS", HSV293S_WAKE_COMMAND),
+        ("LIG 100", MIRABOX_LIG_100_COMMAND),
+        ("CLE all", HSV293S_CLEAR_ALL_COMMAND),
+        ("STP", MIRABOX_STP_COMMAND),
+    ]
+
+
 def _save_report(path: Path, report: dict[str, Any]) -> None:
     path.write_text(json.dumps(report, indent=2) + os.linesep, encoding="utf-8")
     if os.geteuid() == 0 and "SUDO_UID" in os.environ:
@@ -209,6 +223,11 @@ def main(argv: list[str] | None = None) -> int:
         "--companion-init",
         action="store_true",
         help="Send the HSV-293S Companion startup sequence; clears all button images.",
+    )
+    activation_options.add_argument(
+        "--mirabox-v3-init",
+        action="store_true",
+        help="Send 293V3 DIS/LIG/CLE/STP startup and CONNECT heartbeat; clears all images.",
     )
     args = parser.parse_args(argv)
 
@@ -242,7 +261,10 @@ def main(argv: list[str] | None = None) -> int:
 
     file_descriptors: dict[int, dict[str, Any]] = {}
     activation_requested = (
-        args.activate_keys or args.wake_screen or args.companion_init
+        args.activate_keys
+        or args.wake_screen
+        or args.companion_init
+        or args.mirabox_v3_init
     )
     report: dict[str, Any] = {
         "captured_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -250,7 +272,12 @@ def main(argv: list[str] | None = None) -> int:
         "device": device,
         "activation": {
             "requested": activation_requested,
+            "profile": "mirabox-v3" if args.mirabox_v3_init else None,
             "commands": [],
+            "heartbeat_interval_seconds": (
+                MIRABOX_HEARTBEAT_SECONDS if args.mirabox_v3_init else None
+            ),
+            "heartbeat_reports": 0,
         },
         "sessions": [],
     }
@@ -276,6 +303,8 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         with ExitStack() as stack:
+            heartbeat_stop = Event()
+            heartbeat_thread = None
             for interface in device["interfaces"]:
                 for hidraw in interface["hidraw"]:
                     try:
@@ -308,7 +337,13 @@ def main(argv: list[str] | None = None) -> int:
                     for descriptor, details in file_descriptors.items()
                     if details["interface"] == "00"
                 )
-                if args.companion_init:
+                if args.mirabox_v3_init:
+                    print(
+                        "Sending 293V3 startup: DIS, LIG 100, CLE all, STP. "
+                        "This clears all button images; CONNECT repeats every 8 seconds."
+                    )
+                    commands = mirabox_v3_init_commands()
+                elif args.companion_init:
                     print(
                         "Sending HSV-293S Companion startup: DIS, then CLE all twice. "
                         "This clears all button images."
@@ -339,6 +374,31 @@ def main(argv: list[str] | None = None) -> int:
                             ),
                         }
                     )
+                if args.mirabox_v3_init:
+                    heartbeat_count = {"value": 0}
+
+                    def send_heartbeat() -> None:
+                        while not heartbeat_stop.wait(MIRABOX_HEARTBEAT_SECONDS):
+                            try:
+                                _send_output_command(
+                                    vendor_descriptor, MIRABOX_CONNECT_COMMAND
+                                )
+                            except OSError as error:
+                                print(
+                                    f"Could not send CONNECT heartbeat: {error}",
+                                    file=sys.stderr,
+                                )
+                                return
+                            heartbeat_count["value"] += 1
+
+                    heartbeat_thread = Thread(
+                        target=send_heartbeat,
+                        name="hid-connect-heartbeat",
+                        daemon=True,
+                    )
+                    stack.callback(heartbeat_thread.join)
+                    stack.callback(heartbeat_stop.set)
+                    heartbeat_thread.start()
                 time.sleep(0.25)
 
             started_at = time.monotonic()
@@ -372,6 +432,10 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 report["sessions"].append({"label": label, "events": events})
                 print(f"Captured {len(events)} input report(s) for '{label}'.")
+            if heartbeat_thread is not None:
+                heartbeat_stop.set()
+                heartbeat_thread.join()
+                report["activation"]["heartbeat_reports"] = heartbeat_count["value"]
     except KeyboardInterrupt:
         print("Capture interrupted; saving collected reports.")
     except OSError as error:

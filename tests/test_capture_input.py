@@ -72,6 +72,23 @@ class CaptureInputTests(unittest.TestCase):
         self.assertEqual(report[:13], b"\x00CRT\x00\x00CLE\x00\x00\x00\xff")
         self.assertEqual(report[13:], bytes(1025 - 13))
 
+    def test_mirabox_v3_init_matches_reference_startup_order(self):
+        commands = capture_input.mirabox_v3_init_commands()
+
+        self.assertEqual(
+            [name for name, _ in commands],
+            ["DIS", "LIG 100", "CLE all", "STP"],
+        )
+        self.assertEqual(
+            [command for _, command in commands],
+            [
+                b"\x00CRT\x00\x00DIS",
+                b"\x00CRT\x00\x00LIG\x00\x00\x64",
+                b"\x00CRT\x00\x00CLE\x00\x00\x00\xff",
+                b"\x00CRT\x00\x00STP",
+            ],
+        )
+
     def test_capture_window_records_read_only_input_bytes(self):
         read_fd, write_fd = os.pipe()
         fcntl.fcntl(read_fd, fcntl.F_SETFL, os.O_NONBLOCK)
