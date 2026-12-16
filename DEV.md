@@ -35,7 +35,7 @@ Observed on the tested unit:
 - Vendor interface report descriptor: 54 bytes; input report size 512 bytes, output report size 1024 bytes
 - Keyboard interface report descriptor: 63 bytes
 
-DeckBridge currently lists `6603:1014` as a 293V3-family / HSV293SV3 refresh, but marks `0x1014` individually unverified. Our device is now hardware-tested for input and initialization; display output still requires validation.
+DeckBridge currently lists `6603:1014` as a 293V3-family / HSV293SV3 refresh, but marks `0x1014` individually unverified. Our device is hardware-tested for input, initialization, brightness and image output.
 
 ## Confirmed Input Protocol
 
@@ -88,9 +88,9 @@ Capture JSON/pcap files include device serials, USB paths and input data. Review
 
 `driver.py brightness LEVEL` sends a `LIG` command. `driver.py set-image ROW COLUMN IMAGE` uses Pillow to fit an input image to the 112×112 v3 reference geometry, JPEG-encodes it, then sends one `BAT`, padded 1024-byte image chunks and `STP`. It wakes the display and sets brightness to 100 before upload, but does not clear other keys. `clear-key` and `clear-all` send explicit clear commands.
 
-`configure.py` edits a local JSON profile containing global brightness and per-key labels, icon paths and commands. The wizard copies selected icons under `icons/`. `driver.py run config.json` applies the profile and listens for key-down actions, printing configured labels with each key event; `--initialize` first clears the entire panel. Profile commands are parsed with `shlex` and launched as argument lists without a shell. Treat profiles as executable user configuration and run only profiles you trust.
+`gui.py` is the graphical profile editor. It uses Tk and Pillow, copies selected images under `icons/`, and starts or stops the profile runner. The original terminal editor remains available as `configure.py`. `driver.py run config.json` applies the profile and listens for key-down actions, printing configured labels with each key event; `--initialize` first clears the entire panel. Profile commands are parsed with `shlex` and launched as argument lists without a shell. Treat profiles as executable user configuration and run only profiles you trust.
 
-Brightness and image rendering are implemented but not yet verified on physical hardware. The first Omarchy test should use a low-risk brightness setting, then one small image on one key before trying a full layout.
+The previous mapping sent image IDs 11, 6 and 12 for coordinates 1-1, 2-1 and 1-2 respectively. Hardware placed those images at 2-2, 3-4 and 3-2. These match the input IDs for those physical positions, so the current mapping uses the captured input ID for each image; the other twelve positions remain inferred. Hardware showed images rotated 90 degrees clockwise; the encoder now rotates them counterclockwise before upload, pending physical verification.
 
 ## Feature Roadmap
 
@@ -100,16 +100,14 @@ Brightness and image rendering are implemented but not yet verified on physical 
 - [x] 15-key map and press/release event parser.
 - [x] Persistent input listener with read-only default.
 - [x] Opt-in startup (`DIS`, `LIG`, `CLE all`, `STP`) and 8-second `CONNECT` heartbeat.
-- [x] Brightness command (`LIG`, hardware result not yet verified).
-- [x] Single-key JPEG image command (`BAT` / data / `STP`, rendering not yet verified).
-- [x] Guided profile editor and profile runner for labels, icons, brightness and key-down commands.
+- [x] Brightness command and single-key JPEG image upload confirmed on hardware.
+- [x] Graphical profile editor and profile runner for labels, icons, brightness and key-down commands.
 
 ### Remaining engineering work
 
-- [ ] Hardware-test brightness range, including 0, middle and 100; verify whether setting persists after reconnect.
-- [ ] Hardware-test one small image on one key; confirm 112×112, rotation, colors, packet boundaries, delay/pacing and commit behavior. Only then test additional keys.
+- [ ] Verify corrected rotation and all fifteen inferred image positions on hardware; test colors, pacing and persistence after reconnect.
 - [ ] Add robust disconnect/reconnect recovery and clean shutdown without clearing saved screens.
-- [ ] Add narrowly scoped udev permissions so normal use does not require `sudo`.
+- [ ] Verify the supplied udev rule grants the active desktop user access on Omarchy.
 - [ ] Add tests for image normalization and profile editor interaction, in addition to packet framing/chunking, invalid coordinates and malformed profiles.
 - [ ] Test persistence, cold boot, unplug/replug, idle/sleep and host suspend/resume.
 - [ ] Investigate three extra side displays/softbuttons only if present on this physical unit; the profile has candidate IDs `0x10`–`0x12`, but they are not confirmed by its descriptors/captures.

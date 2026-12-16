@@ -35,11 +35,7 @@ KEY_ID_TO_POSITION = {
     0x0E: (2, 1), 0x0B: (2, 2), 0x08: (2, 3), 0x05: (2, 4), 0x02: (2, 5),
     0x0F: (3, 1), 0x0C: (3, 2), 0x09: (3, 3), 0x06: (3, 4), 0x03: (3, 5),
 }
-POSITION_TO_IMAGE_ID = {
-    **{(1, column): 10 + column for column in range(1, 6)},
-    **{(2, column): 5 + column for column in range(1, 6)},
-    **{(3, column): column for column in range(1, 6)},
-}
+POSITION_TO_IMAGE_ID = {position: key_id for key_id, position in KEY_ID_TO_POSITION.items()}
 
 
 @dataclass(frozen=True)
@@ -123,6 +119,7 @@ def encode_key_image(image_path: Path) -> bytes:
             (KEY_IMAGE_WIDTH, KEY_IMAGE_HEIGHT),
             method=Image.Resampling.LANCZOS,
         )
+        image = image.transpose(Image.Transpose.ROTATE_90)
         output = BytesIO()
         image.save(output, format="JPEG", quality=90, optimize=True)
     encoded = output.getvalue()

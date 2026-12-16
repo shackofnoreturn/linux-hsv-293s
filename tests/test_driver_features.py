@@ -10,11 +10,7 @@ import driver
 
 class DriverFeatureTests(unittest.TestCase):
     def test_confirmed_positions_map_to_v3_image_ids(self):
-        expected = {
-            (1, 1): 11, (1, 2): 12, (1, 3): 13, (1, 4): 14, (1, 5): 15,
-            (2, 1): 6, (2, 2): 7, (2, 3): 8, (2, 4): 9, (2, 5): 10,
-            (3, 1): 1, (3, 2): 2, (3, 3): 3, (3, 4): 4, (3, 5): 5,
-        }
+        expected = {(2, 2): 11, (3, 4): 6, (3, 2): 12}
         for position, image_id in expected.items():
             self.assertEqual(driver.image_id_for_position(*position), image_id)
 
