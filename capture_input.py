@@ -194,6 +194,7 @@ def mirabox_v3_init_commands() -> list[tuple[str, bytes]]:
 
 
 def _save_report(path: Path, report: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(report, indent=2) + os.linesep, encoding="utf-8")
     if os.geteuid() == 0 and "SUDO_UID" in os.environ:
         os.chown(path, int(os.environ["SUDO_UID"]), int(os.environ.get("SUDO_GID", "0")))
@@ -205,7 +206,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--vendor-id", type=lambda value: int(value, 0), default=0x6603)
     parser.add_argument("--product-id", type=lambda value: int(value, 0), default=0x1014)
-    parser.add_argument("--output", default="input-capture.json")
+    parser.add_argument("--output", default="captures/input-capture.json")
     parser.add_argument("--capture-seconds", type=float, default=2.5)
     parser.add_argument("--baseline-seconds", type=float, default=2.0)
     activation_options = parser.add_mutually_exclusive_group()

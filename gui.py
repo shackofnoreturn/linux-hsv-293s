@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -12,12 +13,25 @@ import subprocess
 import sys
 import tempfile
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from PIL import Image, ImageOps, ImageTk
 
 from configure import _default_profile, _read_profile
 from driver import load_profile
+
+PRESET_ACTIONS = {
+    "None": "",
+    "Play / pause": "playerctl play-pause",
+    "Next track": "playerctl next",
+    "Previous track": "playerctl previous",
+    "Volume up": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+",
+    "Volume down": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-",
+    "Mute audio": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+    "Mute microphone": "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle",
+    "Open browser": "xdg-open https://www.google.com",
+    "Custom command": None,
+}
 
 
 def default_profile_path() -> Path:
@@ -108,7 +122,8 @@ def save_profile(path: Path, profile: dict) -> None:
         source = Path(entry["image"]).expanduser()
         if not source.is_absolute():
             source = path.parent / source
-        destination = path.parent / "icons" / f"key-{position}{source.suffix.lower()}"
+        digest = hashlib.sha256(source.read_bytes()).hexdigest()[:16]
+        destination = path.parent / "icons" / f"key-{position}-{digest}{source.suffix.lower()}"
         destination.parent.mkdir(parents=True, exist_ok=True)
         if source.resolve() != destination.resolve():
             shutil.copy2(source, destination)
@@ -116,23 +131,48 @@ def save_profile(path: Path, profile: dict) -> None:
 
     result = {"version": 1, "brightness": profile["brightness"], "keys": keys}
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as temporary:
+        temporary_path = Path(temporary.name)
+        try:
+            json.dump(result, temporary, indent=2)
+            temporary.write("\n")
+        except Exception:
+            temporary_path.unlink(missing_ok=True)
+            raise
+    try:
+        os.replace(temporary_path, path)
+    finally:
+        temporary_path.unlink(missing_ok=True)
     profile.update(load_profile(path))
 
 
 class ProfileEditor:
     def __init__(self, root: tk.Tk, path: Path, profile: dict):
         self.root, self.path, self.profile = root, path, profile
+        self.active_path = path
+        self.active_profile_file = path.parent / "active-profile"
+        try:
+            name = self.active_profile_file.read_text(encoding="utf-8").strip()
+            if not name or not all(character.isalnum() or character in " -_" for character in name) or not (path.parent / f"profile-{name}.json").is_file():
+                name = "Default"
+        except OSError:
+            name = "Default"
+        self.profile_name = tk.StringVar(value=name)
+        self.current_profile_name = name
+        self.loading = True
+        self.save_timer = None
         self.colors = apply_theme(root, dark_mode())
         self.saved_profile = json.dumps(profile, sort_keys=True)
         self.position = "1-1"
         self.process = None
+        self.stopping = False
         self.error_log = None
         self.photos = {}
         self.empty_photo = tk.PhotoImage(width=52, height=52)
         self.buttons = {}
         self.label = tk.StringVar()
         self.command = tk.StringVar()
+        self.action = tk.StringVar(value="None")
         self.image = tk.StringVar()
         self.brightness = tk.IntVar(value=profile["brightness"])
         self.initialize = tk.BooleanVar(value=False)
@@ -146,6 +186,11 @@ class ProfileEditor:
         header.grid(row=0, column=0, sticky="ew")
         ttk.Label(header, text="M Box", font=("TkDefaultFont", 18, "bold")).pack(side="left")
         ttk.Label(header, textvariable=self.status).pack(side="right")
+        self.profile_menu = ttk.Combobox(header, textvariable=self.profile_name, state="readonly", width=18)
+        self.profile_menu.pack(side="left", padx=(24, 6))
+        self.profile_menu.bind("<<ComboboxSelected>>", self.switch_profile)
+        ttk.Button(header, text="New profile", command=self.new_profile).pack(side="left")
+        self.refresh_profiles()
 
         content = ttk.Frame(root, padding=(20, 0, 20, 12))
         content.grid(row=1, column=0, sticky="nsew")
@@ -181,15 +226,20 @@ class ProfileEditor:
         image_actions = ttk.Frame(panel)
         image_actions.grid(row=5, column=0, columnspan=2, sticky="w", pady=(0, 10))
         ttk.Button(image_actions, text="Choose image", command=self.choose_image).pack(side="left")
+        ttk.Button(image_actions, text="Built-in", command=self.choose_builtin).pack(side="left", padx=6)
         ttk.Button(image_actions, text="Remove", command=self.remove_image).pack(side="left", padx=6)
-        ttk.Label(panel, text="Command").grid(row=6, column=0, sticky="w")
-        ttk.Entry(panel, textvariable=self.command).grid(row=7, column=0, columnspan=2, sticky="ew", pady=(2, 10))
-        ttk.Button(panel, text="Remove key", command=self.remove_key).grid(row=8, column=0, sticky="w")
-        ttk.Separator(panel).grid(row=9, column=0, columnspan=2, sticky="ew", pady=12)
-        ttk.Label(panel, text="Brightness").grid(row=10, column=0, sticky="w")
-        ttk.Scale(panel, from_=0, to=100, variable=self.brightness).grid(row=11, column=0, sticky="ew")
-        ttk.Label(panel, textvariable=self.brightness, width=4).grid(row=11, column=1)
-        ttk.Checkbutton(panel, text="Clear screens before starting", variable=self.initialize).grid(row=12, column=0, columnspan=2, sticky="w", pady=(12, 0))
+        ttk.Label(panel, text="Action").grid(row=6, column=0, sticky="w")
+        action_menu = ttk.Combobox(panel, textvariable=self.action, values=list(PRESET_ACTIONS), state="readonly")
+        action_menu.grid(row=7, column=0, columnspan=2, sticky="ew", pady=(2, 4))
+        action_menu.bind("<<ComboboxSelected>>", self.action_selected)
+        self.command_entry = ttk.Entry(panel, textvariable=self.command)
+        self.command_entry.grid(row=8, column=0, columnspan=2, sticky="ew", pady=(0, 10))
+        ttk.Button(panel, text="Remove key", command=self.remove_key).grid(row=9, column=0, sticky="w")
+        ttk.Separator(panel).grid(row=10, column=0, columnspan=2, sticky="ew", pady=12)
+        ttk.Label(panel, text="Brightness").grid(row=11, column=0, sticky="w")
+        ttk.Scale(panel, from_=0, to=100, variable=self.brightness).grid(row=12, column=0, sticky="ew")
+        ttk.Label(panel, textvariable=self.brightness, width=4).grid(row=12, column=1)
+        ttk.Checkbutton(panel, text="Clear screens before starting", variable=self.initialize).grid(row=13, column=0, columnspan=2, sticky="w", pady=(12, 0))
 
         footer = ttk.Frame(root, padding=(20, 0, 20, 16))
         footer.grid(row=2, column=0, sticky="ew")
@@ -200,7 +250,76 @@ class ProfileEditor:
         self.stop_button.pack(side="right", padx=8)
         self.load_selection()
         self.refresh_grid()
+        self.loading = False
+        for variable in (self.label, self.command, self.image, self.brightness):
+            variable.trace_add("write", self.schedule_save)
         root.protocol("WM_DELETE_WINDOW", self.close)
+
+    def profile_file(self, name):
+        return self.active_path.parent / f"profile-{name}.json"
+
+    def refresh_profiles(self):
+        names = {"Default"}
+        names.update(path.stem.removeprefix("profile-") for path in self.active_path.parent.glob("profile-*.json"))
+        self.profile_menu.config(values=sorted(names))
+
+    def new_profile(self):
+        name = simpledialog.askstring("New profile", "Profile name:", parent=self.root)
+        if not name:
+            return
+        name = name.strip()
+        if not name or not all(character.isalnum() or character in " -_" for character in name) or self.profile_file(name).exists() or name == "Default":
+            messagebox.showerror("Invalid profile", "Choose a unique name using letters, numbers, spaces, hyphens or underscores.", parent=self.root)
+            return
+        if not self.save():
+            return
+        self.profile_name.set(name)
+        self.current_profile_name = name
+        self.profile = _default_profile()
+        self.loading = True
+        self.brightness.set(self.profile["brightness"])
+        self.load_selection()
+        self.loading = False
+        if self.save():
+            self.refresh_profiles()
+            self.profile_name.set(name)
+
+    def switch_profile(self, event=None):
+        name = self.profile_name.get()
+        self.profile_name.set(self.current_profile_name)
+        if not self.save():
+            return
+        self.profile_name.set(name)
+        try:
+            profile = _read_profile(self.profile_file(name)) if self.profile_file(name).exists() else _default_profile()
+        except ValueError as error:
+            self.profile_name.set(self.current_profile_name)
+            messagebox.showerror("Could not load profile", str(error), parent=self.root)
+            return
+        self.current_profile_name = name
+        self.profile = profile
+        self.loading = True
+        self.brightness.set(profile["brightness"])
+        self.load_selection()
+        self.loading = False
+        self.save()
+
+    def schedule_save(self, *args):
+        if self.loading:
+            return
+        if self.save_timer is not None:
+            self.root.after_cancel(self.save_timer)
+        self.save_timer = self.root.after(500, self.autosave)
+
+    def autosave(self):
+        self.save_timer = None
+        self.save(interactive=False)
+
+    def action_selected(self, event=None):
+        command = PRESET_ACTIONS[self.action.get()]
+        self.command_entry.config(state="normal" if command is None else "disabled")
+        if command is not None:
+            self.command.set(command)
 
     def remember_selection(self):
         entry = {"label": self.label.get(), "image": self.image.get() or None,
@@ -211,11 +330,17 @@ class ProfileEditor:
             self.profile["keys"].pop(self.position, None)
 
     def load_selection(self):
+        was_loading = self.loading
+        self.loading = True
         entry = self.profile["keys"].get(self.position, {})
         self.heading.config(text=f"Key {self.position}")
         self.label.set(entry.get("label") or "")
         self.image.set(entry.get("image") or "")
         self.command.set(entry.get("command") or "")
+        command = self.command.get()
+        self.action.set(next((name for name, value in PRESET_ACTIONS.items() if value == command), "Custom command"))
+        self.command_entry.config(state="normal" if self.action.get() == "Custom command" else "disabled")
+        self.loading = was_loading
 
     def select_key(self, position):
         self.remember_selection()
@@ -245,8 +370,12 @@ class ProfileEditor:
                           highlightcolor=self.colors["accent"],
                           highlightbackground=self.colors["accent"] if position == self.position else self.colors["background"])
 
-    def choose_image(self):
+    def choose_builtin(self):
+        self.choose_image(Path(__file__).parent / "icons")
+
+    def choose_image(self, initial_dir=None):
         path = filedialog.askopenfilename(parent=self.root, title="Choose key image",
+                                          initialdir=str(initial_dir) if initial_dir else None,
                                           filetypes=[("Images", "*.png *.jpg *.jpeg *.webp *.bmp *.gif"), ("All files", "*")])
         if path:
             try:
@@ -268,19 +397,26 @@ class ProfileEditor:
         self.profile["keys"].pop(self.position, None)
         self.load_selection()
         self.refresh_grid()
+        self.schedule_save()
 
-    def save(self):
+    def save(self, interactive=True):
         self.remember_selection()
         self.profile["brightness"] = self.brightness.get()
         try:
-            save_profile(self.path, self.profile)
+            save_profile(self.profile_file(self.current_profile_name), self.profile)
+            save_profile(self.active_path, self.profile)
+            self.active_profile_file.write_text(self.current_profile_name + "\n", encoding="utf-8")
         except (OSError, ValueError) as error:
-            messagebox.showerror("Could not save profile", str(error), parent=self.root)
+            self.status.set(f"Not saved: {error}")
+            if interactive:
+                messagebox.showerror("Could not save profile", str(error), parent=self.root)
             return False
-        self.load_selection()
+        self.loading = True
+        self.image.set(self.profile["keys"].get(self.position, {}).get("image") or "")
+        self.loading = False
         self.refresh_grid()
         self.saved_profile = json.dumps(self.profile, sort_keys=True)
-        self.status.set("Profile saved")
+        self.status.set("Device running" if self.process is not None and self.process.poll() is None else "Profile saved")
         return True
 
     def start(self):
@@ -320,17 +456,25 @@ class ProfileEditor:
         self.start_button.config(state="normal")
         self.stop_button.config(state="disabled")
         self.status.set("Stopped")
-        if result != 0:
+        was_stopping = self.stopping
+        self.stopping = False
+        if result != 0 and not was_stopping:
             if "Permission denied opening" in error:
                 error += "\n\nReconnect the device after installation. If access is still denied, check that your desktop session is active."
             messagebox.showerror("Device stopped", error or f"Driver exited with status {result}.", parent=self.root)
 
     def stop(self):
         if self.process is not None and self.process.poll() is None:
+            self.stopping = True
             self.process.terminate()
             self.status.set("Stopping...")
 
     def close(self):
+        if self.save_timer is not None:
+            self.root.after_cancel(self.save_timer)
+            self.save_timer = None
+            if not self.save():
+                return
         self.remember_selection()
         self.profile["brightness"] = self.brightness.get()
         if json.dumps(self.profile, sort_keys=True) != self.saved_profile:

@@ -21,7 +21,7 @@ desktop_dir="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/mbox-streamdeck"
 
 printf '%s\n' 'Installing dependencies and device permissions (administrator authentication required)...'
-sudo pacman -S --needed --noconfirm python python-pillow python-hidapi tk
+sudo pacman -S --needed --noconfirm python python-pillow python-hidapi tk playerctl wireplumber xdg-utils
 sudo install -m 644 "$source_dir/70-mbox-streamdeck.rules" /etc/udev/rules.d/70-mbox-streamdeck.rules
 sudo udevadm control --reload-rules
 sudo udevadm trigger --action=add --subsystem-match=hidraw --property-match=ID_VENDOR_ID=6603 --property-match=ID_MODEL_ID=1014
@@ -29,6 +29,8 @@ sudo udevadm settle
 
 mkdir -p "$app_dir" "$desktop_dir" "$config_dir"
 install -m 644 "$source_dir/gui.py" "$source_dir/driver.py" "$source_dir/configure.py" "$source_dir/capture_input.py" "$app_dir/"
+mkdir -p "$app_dir/icons"
+install -m 644 "$source_dir/icons/"*.png "$app_dir/icons/"
 if [[ ! -e "$config_dir/config.json" && -f "$source_dir/config.json" ]]; then
     cp -n "$source_dir/config.json" "$config_dir/config.json"
     if [[ -d "$source_dir/icons" ]]; then

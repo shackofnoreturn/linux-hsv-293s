@@ -13,7 +13,7 @@ import select
 import shlex
 import subprocess
 import sys
-from threading import Event, Thread
+from threading import Event, Lock, Thread
 import time
 from pathlib import Path
 from typing import Any, Callable
@@ -242,19 +242,42 @@ def apply_profile(fd: int, profile_path: Path, profile: dict[str, Any], *, initi
     return report_count
 
 
+def update_profile(fd: int, profile_path: Path, previous: dict[str, Any], current: dict[str, Any]) -> None:
+    if previous["brightness"] != current["brightness"]:
+        _write_all(fd, _output_report(b"LIG", brightness=current["brightness"]))
+    for position in previous["keys"].keys() | current["keys"].keys():
+        old_image = previous["keys"].get(position, {}).get("image")
+        image = current["keys"].get(position, {}).get("image")
+        if image == old_image:
+            continue
+        row, column = (int(value) for value in position.split("-"))
+        image_id = image_id_for_position(row, column)
+        if image:
+            image_path = Path(image).expanduser()
+            if not image_path.is_absolute():
+                image_path = profile_path.parent / image_path
+            set_key_image(fd, encode_key_image(image_path), image_id, wake=False)
+        elif old_image:
+            _write_all(fd, build_clear_report(image_id))
+            _write_all(fd, _output_report(b"STP"))
+
+
 def listen(
     fd: int,
     heartbeat: bool = False,
     on_press: Callable[[KeyEvent], None] | None = None,
     key_labels: dict[str, str] | None = None,
+    on_tick: Callable[[], None] | None = None,
 ) -> None:
     stop = Event()
+    write_lock = Lock()
     heartbeat_thread = None
     if heartbeat:
         def send_heartbeat() -> None:
             while not stop.wait(HEARTBEAT_SECONDS):
                 try:
-                    _write_all(fd, _output_report(b"CONNECT"))
+                    with write_lock:
+                        _write_all(fd, _output_report(b"CONNECT"))
                     print(
                         f"{datetime.now(timezone.utc).isoformat()} CONNECT heartbeat",
                         flush=True,
@@ -271,6 +294,9 @@ def listen(
     try:
         while True:
             ready, _, _ = select.select([fd], [], [], 0.25)
+            if on_tick is not None:
+                with write_lock:
+                    on_tick()
             if not ready:
                 continue
             data = os.read(fd, 4096)
@@ -374,8 +400,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "run":
         profile_path = args.profile.expanduser().resolve()
         try:
+            last_modified = profile_path.stat().st_mtime_ns
             profile = load_profile(profile_path)
-        except ValueError as error:
+        except (OSError, ValueError) as error:
             print(error, file=sys.stderr)
             return 2
 
@@ -442,7 +469,24 @@ def main(argv: list[str] | None = None) -> int:
                 for position, entry in profile["keys"].items()
                 if entry["label"]
             }
-            listen(fd, heartbeat=True, on_press=on_press, key_labels=key_labels)
+            def refresh_profile() -> None:
+                nonlocal last_modified
+                try:
+                    modified = profile_path.stat().st_mtime_ns
+                    if modified == last_modified:
+                        return
+                    updated = load_profile(profile_path)
+                    update_profile(fd, profile_path, profile, updated)
+                    profile.clear()
+                    profile.update(updated)
+                    key_labels.clear()
+                    key_labels.update({position: entry["label"] for position, entry in profile["keys"].items() if entry["label"]})
+                    last_modified = modified
+                except (OSError, RuntimeError, ValueError) as error:
+                    print(f"Could not apply profile update: {error}", file=sys.stderr, flush=True)
+                    last_modified = profile_path.stat().st_mtime_ns if profile_path.exists() else 0
+
+            listen(fd, heartbeat=True, on_press=on_press, key_labels=key_labels, on_tick=refresh_profile)
         else:
             parser.error(f"unsupported command: {args.command}")
     except (OSError, RuntimeError, ValueError) as error:

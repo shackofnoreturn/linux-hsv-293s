@@ -75,8 +75,7 @@ Every output HID report is 1024 payload bytes plus the leading report-ID byte (`
 - `capture_input.py`: guided, labeled input capture. `--activate-keys` and `--wake-screen` are diagnostic alternatives; `--mirabox-v3-init` runs the full startup/heartbeat profile.
 - `driver.py`: current user-facing listener, brightness and image commands.
 - `probe-results-unplugged.json`, `probe-results-pluggedin*.json`: identity comparison.
-- `input-capture-v3-init-full-capture.json`: all fifteen verified key IDs and down/up reports.
-- `input-capture-companion-init-v2.json`, `input-capture-dis.json`, `input-capture-usbmon.json`, `input-capture-v3-init.json`, `input-capture-v3-init-full-capture.json`: iterative diagnostic captures.
+- Original input captures were removed after extracting the verified mappings. New captures default to `captures/input-capture.json`, which is ignored by Git; `--output` overrides the path.
 - `mbox.pcapng`, `mbox-usb.txt`: USB monitor attempt. The earlier capture was an incomplete/root-hub-only trace; do not treat it as evidence that the device sent no packets.
 - `evtest.log`: confirms the keyboard-class node enumerates; it contains no key transitions.
 
@@ -92,7 +91,9 @@ Capture JSON/pcap files include device serials, USB paths and input data. Review
 
 `install.sh` installs Arch packages and the early udev rule with sudo, copies the application into the user's home, migrates a checkout profile only if no installed profile exists, registers a desktop launcher and starts the GUI. `--no-launch` permits testing or installation without a desktop session. The GUI stores its default profile in `$XDG_CONFIG_HOME/mbox-streamdeck/` or `~/.config/mbox-streamdeck/`, automatically starts the driver, and detects the desktop color scheme on launch. The udev rule imports USB properties and grants `uaccess` to vendor interface `00` before `73-seat-late.rules`; hardware/session validation is still required.
 
-The previous mapping sent image IDs 11, 6 and 12 for coordinates 1-1, 2-1 and 1-2 respectively. Hardware placed those images at 2-2, 3-4 and 3-2. These match the input IDs for those physical positions, so the current mapping uses the captured input ID for each image; the other twelve positions remain inferred. Hardware showed images rotated 90 degrees clockwise; the encoder now rotates them counterclockwise before upload, pending physical verification.
+The previous mapping sent image IDs 11, 6 and 12 for coordinates 1-1, 2-1 and 1-2 respectively. Hardware placed those images at 2-2, 3-4 and 3-2. These match the input IDs for those physical positions, so the current mapping uses the captured input ID for each image; the other twelve positions remain inferred. The user confirmed the counterclockwise encoder rotation gives the correct orientation, and that brightness and saved profile images apply on hardware.
+
+The GUI saves named profiles and atomically updates the active profile after edits. The running listener watches for profile changes and applies only changed brightness and key images, clearing removed images individually. Heartbeat writes are serialized with updates. Preset actions use `playerctl`, `wpctl` and `xdg-open`; custom commands remain argv-only.
 
 ## Feature Roadmap
 
@@ -115,6 +116,16 @@ The previous mapping sent image IDs 11, 6 and 12 for coordinates 1-1, 2-1 and 1-
 - [ ] Investigate three extra side displays/softbuttons only if present on this physical unit; the profile has candidate IDs `0x10`–`0x12`, but they are not confirmed by its descriptors/captures.
 - [ ] Investigate `HAN` sleep/standby and any non-destructive firmware/device-info query only after core display behavior is reliable.
 - [ ] Do not implement rotary encoders, touch strip, RGB rings, vibration, audio control or firmware update without evidence this unit has them.
+
+### Potential Features
+
+- [ ] Automatically reconnect after unplugging the device or resuming from sleep.
+- [ ] Import and export complete profiles, including images.
+- [ ] Offer configurable application and website launch actions without command entry.
+- [ ] Switch profiles using a deck key.
+- [ ] Add live status indicators for audio mute and media playback.
+- [ ] Provide graphical troubleshooting and diagnostics export.
+- [ ] Add autostart and a tray control that keeps actions running when the window closes.
 
 ## References
 

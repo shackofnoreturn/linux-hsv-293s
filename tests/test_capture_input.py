@@ -11,6 +11,13 @@ import driver
 
 
 class CaptureInputTests(unittest.TestCase):
+    def test_capture_save_creates_output_directory(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            path = Path(temporary_directory) / "captures" / "custom.json"
+            capture_input._save_report(path, {"events": []})
+            self.assertTrue(path.is_file())
+            self.assertIn('"events"', path.read_text(encoding="utf-8"))
+
     def test_driver_decodes_all_confirmed_key_ids_and_states(self):
         expected_positions = {
             0x0D: (1, 1), 0x0A: (1, 2), 0x07: (1, 3), 0x04: (1, 4), 0x01: (1, 5),

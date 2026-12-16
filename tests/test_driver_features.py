@@ -14,6 +14,16 @@ class DriverFeatureTests(unittest.TestCase):
         for position, image_id in expected.items():
             self.assertEqual(driver.image_id_for_position(*position), image_id)
 
+    def test_profile_update_only_writes_changed_brightness_and_images(self):
+        previous = {"brightness": 30, "keys": {"1-1": {"image": "old.png"}, "2-2": {"image": "remove.png"}}}
+        current = {"brightness": 70, "keys": {"1-1": {"image": "new.png"}}}
+        with patch.object(driver, "_write_all") as write, patch.object(driver, "encode_key_image", return_value=b"jpeg"), patch.object(driver, "set_key_image") as upload:
+            driver.update_profile(42, Path("/profile/config.json"), previous, current)
+        upload.assert_called_once_with(42, b"jpeg", driver.image_id_for_position(1, 1), wake=False)
+        reports = [call.args[1] for call in write.call_args_list]
+        self.assertIn(driver._output_report(b"LIG", brightness=70), reports)
+        self.assertIn(driver.build_clear_report(driver.image_id_for_position(2, 2)), reports)
+
     def test_bat_and_image_reports_use_report_id_and_1024_byte_chunks(self):
         image = b"\xff\xd8ab"
         reports = driver.build_image_reports(image, 11)
@@ -103,7 +113,7 @@ class DriverFeatureTests(unittest.TestCase):
             device = {"product": "M Box", "vendor_id": "6603", "product_id": "1014", "serial": None}
             interface = {"hidraw": [{"path": "/dev/hidraw-test"}]}
 
-            def receive_key(fd, heartbeat, on_press, key_labels):
+            def receive_key(fd, heartbeat, on_press, key_labels, on_tick):
                 self.assertTrue(heartbeat)
                 self.assertEqual(key_labels, {"1-1": "Mic"})
                 on_press(driver.KeyEvent(0x0d, 1, 1, True))

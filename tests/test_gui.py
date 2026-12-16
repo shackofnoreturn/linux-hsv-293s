@@ -40,6 +40,20 @@ class GraphicalEditorTests(unittest.TestCase):
             root_factory.return_value.after.assert_called_once_with(100, editor_factory.return_value.start)
             root_factory.return_value.mainloop.assert_called_once()
 
+    def test_intentional_stop_does_not_show_error(self):
+        from unittest.mock import Mock
+        editor = gui.ProfileEditor.__new__(gui.ProfileEditor)
+        editor.process = Mock()
+        editor.process.poll.return_value = -15
+        editor.error_log = tempfile.TemporaryFile(mode="w+t", encoding="utf-8")
+        editor.start_button = Mock()
+        editor.stop_button = Mock()
+        editor.status = Mock()
+        editor.stopping = True
+        with patch.object(gui.messagebox, "showerror") as error:
+            editor.check_process()
+        error.assert_not_called()
+
     def test_image_is_rotated_counterclockwise_before_upload(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             path = Path(temporary_directory) / "corners.png"
@@ -63,7 +77,7 @@ class GraphicalEditorTests(unittest.TestCase):
             }}
             gui.save_profile(path, profile)
             saved = json.loads(path.read_text(encoding="utf-8"))
-            self.assertEqual(saved["keys"]["2-2"]["image"], "icons/key-2-2.png")
+            self.assertTrue(saved["keys"]["2-2"]["image"].startswith("icons/key-2-2-"))
             self.assertTrue((path.parent / saved["keys"]["2-2"]["image"]).is_file())
             self.assertEqual(driver.load_profile(path), profile)
 
@@ -96,6 +110,7 @@ class GraphicalEditorTests(unittest.TestCase):
             with patch.object(gui.filedialog, "askopenfilename", return_value=str(image)):
                 editor.choose_image()
             editor.select_key("2-2")
+            self.assertEqual(editor.label.get(), "")
             editor.command.set("notify-send hello")
             editor.select_key("1-1")
             self.assertEqual(editor.label.get(), "First key")
@@ -104,7 +119,10 @@ class GraphicalEditorTests(unittest.TestCase):
             self.assertTrue(editor.save())
             self.assertEqual(driver.load_profile(path)["keys"]["2-2"]["command"], "notify-send hello")
 
-    def test_cancel_close_keeps_unsaved_editor_open(self):
+    def test_named_profiles_preserve_independent_edits(self):
+        patcher = patch.object(gui.messagebox, "showerror", side_effect=AssertionError("Unexpected profile error"))
+        patcher.start()
+        self.addCleanup(patcher.stop)
         try:
             root = tk.Tk()
         except tk.TclError as error:
@@ -114,12 +132,32 @@ class GraphicalEditorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary_directory:
             path = Path(temporary_directory) / "config.json"
             editor = gui.ProfileEditor(root, path, gui._default_profile())
+            editor.label.set("Default key")
+            with patch.object(gui.simpledialog, "askstring", return_value="Work"):
+                editor.new_profile()
+            self.assertEqual(driver.load_profile(editor.profile_file("Default"))["keys"]["1-1"]["label"], "Default key")
+            self.assertEqual(editor.label.get(), "")
+            editor.label.set("Work key")
+            editor.profile_name.set("Default")
+            editor.switch_profile()
+            self.assertEqual(editor.label.get(), "Default key")
+            editor.profile_name.set("Work")
+            editor.switch_profile()
+            self.assertEqual(editor.label.get(), "Work key")
+            self.assertEqual((path.parent / "active-profile").read_text().strip(), "Work")
+
+    def test_close_saves_pending_edits(self):
+        try:
+            root = tk.Tk()
+        except tk.TclError as error:
+            self.skipTest(f"No graphical session: {error}")
+        root.withdraw()
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            path = Path(temporary_directory) / "config.json"
+            editor = gui.ProfileEditor(root, path, gui._default_profile())
             editor.label.set("Unsaved")
-            with patch.object(gui.messagebox, "askyesnocancel", return_value=None) as prompt:
-                editor.close()
-            prompt.assert_called_once()
-            self.assertTrue(root.winfo_exists())
-            self.assertFalse(path.exists())
+            editor.close()
+            self.assertEqual(driver.load_profile(path)["keys"]["1-1"]["label"], "Unsaved")
 
 
 if __name__ == "__main__":
