@@ -42,13 +42,19 @@ The probe only enumerates HID descriptors and reads Linux sysfs metadata. It doe
 
 ## Capture button input
 
-After pulling the latest changes, run the guided, read-only capture utility while the M Box is connected:
+After pulling the latest changes, run the guided capture utility while the M Box is connected. The default remains read-only:
 
 ```sh
 python capture_input.py --output input-capture.json
 ```
 
-It finds USB ID `6603:1014`, displays its HID interfaces and descriptors, captures a short untouched baseline, then prompts for a label and capture window for each control. Enter a label such as `top-left key`, press Enter, then press that one control during the capture window. Type `done` when finished. The JSON includes captured input bytes in hex, timestamps, labels, and the interface that produced each report. It opens matching `/dev/hidraw*` nodes read-only and never sends output or feature reports. If device access is denied, rerun with `sudo`; the script gives the output file back to the invoking user when launched through sudo. Review the report before committing because it contains the USB serial and input data.
+Related HSV-293S/FIFINE devices may not emit key events until switched to key mode. To test that behavior, explicitly add `--activate-keys`:
+
+```sh
+python capture_input.py --activate-keys --output input-capture.json --capture-seconds 5
+```
+
+This sends one zero-padded `MOD 1` output report on vendor interface `00`, then captures input from the device's HID interfaces. No display, brightness, or image commands are sent. Use the flag only with the identified `6603:1014` device; the mode switch is an output command, unlike the default read-only capture. The script records whether activation was requested in the JSON. It finds the device, displays interface details, captures a short untouched baseline, then prompts for a label and capture window for each control. Enter a label such as `top-left key`, press Enter at the next prompt, then press that one control during the capture window. Type `done` when finished. The JSON includes captured input bytes in hex, timestamps, labels, and the interface that produced each report. If device access is denied, rerun with `sudo`; the script gives the output file back to the invoking user when launched through sudo. Review the report before committing because it contains the USB serial and input data.
 
 This capture requires only Python's standard library. The discovery test is covered by `python -m unittest discover -s tests -v`.
 

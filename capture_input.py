@@ -1,4 +1,4 @@
-"""Capture labeled HID input reports without sending data to the device."""
+"""Capture labeled HID input reports; device writes are explicit opt-in only."""
 
 from __future__ import annotations
 
@@ -13,6 +13,9 @@ import select
 import sys
 import time
 from typing import Any
+
+OUTPUT_REPORT_SIZE = 1024
+KEY_MODE_COMMAND = b"\x00CRT\x00\x00MOD\x00\x00\x31"
 
 
 def _read_text(path: Path) -> str | None:
@@ -172,6 +175,14 @@ def capture_window(
     return events
 
 
+def _send_key_mode_activation(file_descriptor: int) -> int:
+    report = KEY_MODE_COMMAND.ljust(OUTPUT_REPORT_SIZE + 1, b"\x00")
+    written = os.write(file_descriptor, report)
+    if written != len(report):
+        raise OSError(f"Short HID write: sent {written} of {len(report)} bytes")
+    return written
+
+
 def _save_report(path: Path, report: dict[str, Any]) -> None:
     path.write_text(json.dumps(report, indent=2) + os.linesep, encoding="utf-8")
     if os.geteuid() == 0 and "SUDO_UID" in os.environ:
@@ -180,13 +191,18 @@ def _save_report(path: Path, report: dict[str, Any]) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Discover a USB HID device and capture input reports read-only."
+        description="Discover a USB HID device and capture its input reports."
     )
     parser.add_argument("--vendor-id", type=lambda value: int(value, 0), default=0x6603)
     parser.add_argument("--product-id", type=lambda value: int(value, 0), default=0x1014)
     parser.add_argument("--output", default="input-capture.json")
     parser.add_argument("--capture-seconds", type=float, default=2.5)
     parser.add_argument("--baseline-seconds", type=float, default=2.0)
+    parser.add_argument(
+        "--activate-keys",
+        action="store_true",
+        help="Send one MOD 1 command on vendor interface 00 before capture.",
+    )
     args = parser.parse_args(argv)
 
     if platform.system() != "Linux":
@@ -222,16 +238,44 @@ def main(argv: list[str] | None = None) -> int:
         "captured_at_utc": datetime.now(timezone.utc).isoformat(),
         "platform": platform.platform(),
         "device": device,
+        "activation": {
+            "requested": args.activate_keys,
+            "command": "MOD 1" if args.activate_keys else None,
+            "report_bytes": None,
+        },
         "sessions": [],
     }
+    key_interface = next(
+        (
+            interface
+            for interface in device["interfaces"]
+            if interface["number"] == "00"
+            and interface["class"] == "03"
+            and interface["subclass"] == "00"
+            and interface["protocol"] == "00"
+        ),
+        None,
+    )
+    if args.activate_keys and (
+        key_interface is None or not key_interface["hidraw"]
+    ):
+        print(
+            "Cannot activate key mode: vendor HID interface 00 has no hidraw node.",
+            file=sys.stderr,
+        )
+        return 1
+
     try:
         with ExitStack() as stack:
             for interface in device["interfaces"]:
                 for hidraw in interface["hidraw"]:
                     try:
-                        descriptor = os.open(
-                            hidraw["path"], os.O_RDONLY | os.O_NONBLOCK
+                        access_mode = (
+                            os.O_RDWR
+                            if args.activate_keys and interface is key_interface
+                            else os.O_RDONLY
                         )
+                        descriptor = os.open(hidraw["path"], access_mode | os.O_NONBLOCK)
                     except PermissionError:
                         print(
                             f"Permission denied opening {hidraw['path']}; rerun with sudo.",
@@ -242,11 +286,27 @@ def main(argv: list[str] | None = None) -> int:
                     file_descriptors[descriptor] = {
                         "name": hidraw["name"],
                         "interface": interface["number"],
+                        "path": hidraw["path"],
                     }
 
             if not file_descriptors:
                 print("No hidraw nodes found for this device.", file=sys.stderr)
                 return 1
+
+            if args.activate_keys:
+                vendor_descriptor = next(
+                    descriptor
+                    for descriptor, details in file_descriptors.items()
+                    if details["interface"] == "00"
+                )
+                print(
+                    "Sending one MOD 1 key-mode command to interface 00; "
+                    "no display or image commands will be sent."
+                )
+                report["activation"]["report_bytes"] = _send_key_mode_activation(
+                    vendor_descriptor
+                )
+                time.sleep(0.25)
 
             started_at = time.monotonic()
             print(
