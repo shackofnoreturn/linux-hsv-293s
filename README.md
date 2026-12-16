@@ -74,9 +74,47 @@ This sends `DIS`, `LIG 100`, `CLE all`, then `STP`, and sends `CONNECT` every 8 
 
 This capture requires only Python's standard library. The discovery test is covered by `python -m unittest discover -s tests -v`.
 
-## Driver status
+## Driver Roadmap
 
-This is a discovery utility, not yet a functional button/display driver. WSL USB forwarding was attempted but the device did not attach, so native Linux is the preferred environment for the next hardware check. After confirming the descriptors on Omarchy, inspect the official Windows/macOS software or USB traffic to determine button input and display/lighting report formats. Avoid sending output reports until their format is understood.
+The unit in the captures identifies as `HOTSPOTEKUSB HID DEMO`, VID/PID `6603:1014`, release `0002`, serial `4250D278113B`. Recent [DeckBridge device notes](https://github.com/lukasMega/DeckBridge/blob/main/docs/devices.mdx#mirabox-293) classify `6603:1014` as the HSV293SV3 / 293V3-family refresh. Their evidence says PID `0x1005` is the hardware-verified reference while `0x1014` is not individually verified there. The [Bitfocus HSV-293S profile](https://github.com/bitfocus/companion-surface-mirabox-stream-dock/blob/main/src/models/HSV-293S.ts) also lists this VID/PID, but its source marks the IDs as needing verification. Treat family behavior below as a strong starting hypothesis, not a finished specification for every feature of this unit.
 
-The public repository is https://github.com/shackofnoreturn/linux-hsv-293s.
+### Confirmed on this unit
+
+- [x] USB identity and composite HID layout: vendor-defined interface `00` (`hidraw14` in the capture) and boot-keyboard interface `01` (`hidraw15`). Node numbers can change after reconnecting.
+- [x] Read-only discovery of the USB identity and report descriptors.
+- [x] Vendor-interface input format: 512-byte reports with `ACK\0\0OK\0\0` prefix, key code at byte 9 and state at byte 10. For physical `1-1`, two presses produced `0x0d 0x01` and two releases produced `0x0d 0x00`.
+- [x] A host initialization sequence containing `DIS`, `LIG 100`, `CLE all`, and `STP` visibly clears the key screens. `CONNECT` is sent periodically by the current diagnostic profile; input was captured after that sequence.
+- [x] The capture tool records labeled input bytes and preserves reports already queued when a capture window begins.
+
+### Core driver targets
+
+- [ ] Finish the physical key map. The HSV-293S reference profile predicts top row IDs `0x0d, 0x0a, 0x07, 0x04, 0x01`, middle row `0x0e, 0x0b, 0x08, 0x05, 0x02`, and bottom row `0x0f, 0x0c, 0x09, 0x06, 0x03`. Confirm each key on this unit before making that mapping authoritative.
+- [ ] Implement a persistent input listener with press and release events, reconnect/error handling, and a simple command-line event display.
+- [ ] Implement the v3 connection lifecycle: `DIS`, brightness setup, clear/commit handling, periodic `CONNECT` heartbeat, and clean shutdown. Do not send `CLE all` during ordinary startup if preserving saved button images is required; make clearing an explicit operation.
+- [ ] Implement per-key LCD writes after the input path is stable. Family references indicate 15 JPEG key displays and 1024-byte output reports. Verify this unit's actual resolution, rotation, image numbering, packet boundaries, pacing, commit command, and which report descriptor's sizes the kernel expects before enabling display writes by default.
+- [ ] Add adjustable backlight brightness using the family `LIG` command; verify range, behavior at zero, and whether it persists across reconnects.
+- [ ] Add explicit user-facing commands for identify/probe, listen, set brightness, set one key image, clear one key, and clear all keys, with destructive screen-clearing actions clearly named.
+- [ ] Add Linux access setup: a narrowly scoped udev rule for VID/PID `6603:1014`, user/group permissions, reconnect instructions, and tests for running without root.
+- [ ] Turn the protocol captures into fixtures and tests: ACK parsing, press/release state, key mapping, report framing, startup order, heartbeat, image payload boundaries, and failure handling.
+- [ ] Test persistence, cold boot, unplug/replug, idle/sleep, host suspend/resume, and behavior when the vendor app or another process already owns the HID interface.
+
+### Possible hardware features to investigate
+
+- [ ] Three extra side displays / softbuttons: the Bitfocus HSV-293S profile contains outputs and push inputs with wire IDs `0x10`–`0x12`, and a user report says the side screen worked. Our Linux descriptors expose two HID interfaces but do not prove these controls exist on this particular unit. Check the physical layout, key map and report events before implementing them.
+- [ ] Device sleep/standby command (`HAN`) and wake behavior. This is present in related-family references, but is not yet verified for this unit; test only after normal input and display operation work.
+- [ ] Firmware/version and device-information reads. Add only if the feature report or official SDK confirms a non-destructive query.
+- [ ] Companion integration, desktop GUI, profiles/macros, image conversion tooling, service/daemon mode, and system tray status. These are product-layer features after the low-level protocol is dependable.
+
+### Not currently evidenced
+
+There is no evidence from this unit's USB descriptors or captures for rotary encoders, a touch strip, RGB rings, audio control, vibration, or firmware updating. Do not plan these as supported features unless the physical device or a protocol capture demonstrates them. The 293V3-family and AKP05 sibling devices have encoders/touch features, but that does not establish that the 15-key HSV293SV3 has them.
+
+### Research References
+
+- [DeckBridge supported devices](https://github.com/lukasMega/DeckBridge/blob/main/docs/devices.mdx) and [device specifications](https://github.com/lukasMega/DeckBridge/blob/main/docs/device-specs.mdx): v3-family IDs, 112×112 JPEG profile, 1024-byte output / 512-byte input reports, and per-PID evidence caveats.
+- [Bitfocus HSV-293S model profile](https://github.com/bitfocus/companion-surface-mirabox-stream-dock/blob/main/src/models/HSV-293S.ts): candidate button/image map and side-display definitions; VID/PID entry is marked unverified in source.
+- [Bitfocus Mirabox module request #1494](https://github.com/bitfocus/companion-module-requests/issues/1494): owner reports for PID `0x1014`, button mapping, brightness and side-screen behavior, including revision variability.
+- [Bitfocus FIFINE D6 issue #32](https://github.com/bitfocus/companion-surface-mirabox-stream-dock/issues/32): related-family reverse-engineering notes. Useful protocol precedent, but not proof that every D6 behavior applies to `6603:1014`.
+
+WSL USB forwarding was attempted but the device did not attach, so native Linux on Omarchy is the hardware test environment. The public repository is https://github.com/shackofnoreturn/linux-hsv-293s.
 
