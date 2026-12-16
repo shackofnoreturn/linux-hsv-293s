@@ -49,7 +49,7 @@ class InstallerTests(unittest.TestCase):
             desktop = (home / ".local/share/applications/mbox-streamdeck.desktop").read_text(encoding="utf-8")
             self.assertIn(f'Exec=/usr/bin/python3 "{home}/.local/share/mbox-streamdeck/gui.py"', desktop)
             privileged_calls = (home / "sudo.log").read_text(encoding="utf-8")
-            self.assertIn("pacman -S --needed --noconfirm python python-pillow python-hidapi tk playerctl wireplumber xdg-utils", privileged_calls)
+            self.assertIn("pacman -S --needed --noconfirm python python-pillow python-hidapi tk playerctl wireplumber xdg-utils xdg-terminal-exec", privileged_calls)
             self.assertIn("/etc/udev/rules.d/70-mbox-streamdeck.rules", privileged_calls)
             self.assertIn("--property-match=ID_VENDOR_ID=6603 --property-match=ID_MODEL_ID=1014", privileged_calls)
             config.write_text('{"new": true}', encoding="utf-8")

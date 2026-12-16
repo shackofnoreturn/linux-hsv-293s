@@ -11,6 +11,9 @@ ICONS = {
     "mute": ("MUTE", "#924d51"), "microphone": ("MIC", "#7d5d87"),
     "browser": ("WEB", "#297d70"), "camera": ("CAM", "#915f47"),
     "folder": ("FILES", "#8c7039"), "terminal": (" >_", "#556b5e"),
+    "clock": ("TIME", "#3f777b"), "calendar": ("DATE", "#536d8f"),
+    "meeting": ("MEET", "#805d6d"), "chat": ("CHAT", "#437d61"),
+    "lock": ("LOCK", "#736b52"), "record": ("REC", "#9b444c"),
 }
 
 

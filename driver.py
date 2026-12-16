@@ -129,8 +129,8 @@ def encode_key_image(image_path: Path) -> bytes:
 
 
 def build_bat_report(image_data: bytes, image_id: int) -> bytes:
-    if not 1 <= image_id <= 15:
-        raise ValueError("image ID must be 1..15")
+    if not 1 <= image_id <= 18:
+        raise ValueError("image ID must be 1..18")
     if not image_data or len(image_data) > 0xFFFF:
         raise ValueError("encoded JPEG must contain 1..65535 bytes")
     length = len(image_data).to_bytes(2, "big")
@@ -147,8 +147,8 @@ def build_image_reports(image_data: bytes, image_id: int) -> list[bytes]:
 
 
 def build_clear_report(image_id: int) -> bytes:
-    if image_id not in range(1, 16) and image_id != 0xFF:
-        raise ValueError("clear ID must be 1..15 or 255 for all keys")
+    if image_id not in range(1, 19) and image_id != 0xFF:
+        raise ValueError("clear ID must be 1..18 or 255 for all keys")
     return _output_report(b"CLE\x00\x00\x00" + bytes([image_id]))
 
 
@@ -202,7 +202,38 @@ def load_profile(path: Path) -> dict[str, Any]:
             except ValueError as error:
                 raise ValueError(f"invalid command for {position}: {error}") from error
         normalized_keys[position] = {"label": label, "image": image, "command": command}
-    return {"version": 1, "brightness": brightness, "keys": normalized_keys}
+    widgets = profile.get("side_widgets", ["Off", "Off", "Off"])
+    if not isinstance(widgets, list) or len(widgets) != 3 or any(widget not in ("Off", "Clock", "Date") for widget in widgets):
+        raise ValueError("side_widgets must contain three Off, Clock or Date selections")
+    return {"version": 1, "brightness": brightness, "keys": normalized_keys, "side_widgets": widgets}
+
+
+def render_side_widget(widget: str, now: datetime) -> bytes:
+    from PIL import Image, ImageDraw, ImageFont
+    image = Image.new("RGB", (80, 80), "#16232b")
+    draw = ImageDraw.Draw(image)
+    try:
+        font = ImageFont.truetype("DejaVuSans-Bold.ttf", 16)
+    except OSError:
+        font = ImageFont.load_default()
+    value = now.strftime("%H:%M" if widget == "Clock" else "%d %b")
+    draw.text((40, 40), value, font=font, fill="white", anchor="mm")
+    image = image.transpose(Image.Transpose.ROTATE_90)
+    output = BytesIO()
+    image.save(output, format="JPEG", quality=90)
+    return output.getvalue()
+
+
+def update_side_widgets(fd: int, previous: list[str], current: list[str], now: datetime, refresh: bool = False) -> None:
+    for index, widget in enumerate(current):
+        if not refresh and widget == previous[index]:
+            continue
+        image_id = 16 + index
+        if widget != "Off":
+            set_key_image(fd, render_side_widget(widget, now), image_id, wake=False)
+        elif previous[index] != "Off":
+            _write_all(fd, build_clear_report(image_id))
+            _write_all(fd, _output_report(b"STP"))
 
 
 def _launch_profile_action(profile_path: Path, position: str, entry: dict[str, Any]) -> None:
@@ -452,6 +483,9 @@ def main(argv: list[str] | None = None) -> int:
             report_count = apply_profile(
                 fd, profile_path, profile, initialize=args.initialize
             )
+            side_widgets = profile.get("side_widgets", ["Off"] * 3)
+            last_widget_minute = datetime.now().strftime("%Y%m%d%H%M")
+            update_side_widgets(fd, ["Off"] * 3, side_widgets, datetime.now())
             print(f"Applied profile ({report_count} output reports). Listening for keys.")
 
             def on_press(event: KeyEvent) -> None:
@@ -470,18 +504,24 @@ def main(argv: list[str] | None = None) -> int:
                 if entry["label"]
             }
             def refresh_profile() -> None:
-                nonlocal last_modified
+                nonlocal last_modified, last_widget_minute
                 try:
                     modified = profile_path.stat().st_mtime_ns
-                    if modified == last_modified:
-                        return
-                    updated = load_profile(profile_path)
-                    update_profile(fd, profile_path, profile, updated)
-                    profile.clear()
-                    profile.update(updated)
-                    key_labels.clear()
-                    key_labels.update({position: entry["label"] for position, entry in profile["keys"].items() if entry["label"]})
-                    last_modified = modified
+                    now = datetime.now()
+                    if modified != last_modified:
+                        updated = load_profile(profile_path)
+                        update_profile(fd, profile_path, profile, updated)
+                        update_side_widgets(fd, profile.get("side_widgets", ["Off"] * 3), updated["side_widgets"], now)
+                        profile.clear()
+                        profile.update(updated)
+                        key_labels.clear()
+                        key_labels.update({position: entry["label"] for position, entry in profile["keys"].items() if entry["label"]})
+                        last_modified = modified
+                    minute = now.strftime("%Y%m%d%H%M")
+                    if minute != last_widget_minute:
+                        widgets = profile.get("side_widgets", ["Off"] * 3)
+                        update_side_widgets(fd, widgets, widgets, now, refresh=True)
+                        last_widget_minute = minute
                 except (OSError, RuntimeError, ValueError) as error:
                     print(f"Could not apply profile update: {error}", file=sys.stderr, flush=True)
                     last_modified = profile_path.stat().st_mtime_ns if profile_path.exists() else 0

@@ -2,6 +2,7 @@ import json
 import os
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
@@ -9,6 +10,24 @@ import driver
 
 
 class DriverFeatureTests(unittest.TestCase):
+    def test_side_widgets_are_opt_in_and_use_documented_ids(self):
+        now = datetime(2026, 12, 16, 12, 34)
+        with patch.object(driver, "render_side_widget", return_value=b"jpeg"), patch.object(driver, "set_key_image") as upload, patch.object(driver, "_write_all") as write:
+            driver.update_side_widgets(42, ["Off"] * 3, ["Off"] * 3, now)
+            upload.assert_not_called()
+            write.assert_not_called()
+            driver.update_side_widgets(42, ["Off"] * 3, ["Clock", "Off", "Date"], now)
+            self.assertEqual([call.args[2] for call in upload.call_args_list], [16, 18])
+            driver.update_side_widgets(42, ["Clock", "Off", "Date"], ["Off", "Off", "Date"], now)
+            self.assertEqual(write.call_args_list[0].args[1], driver.build_clear_report(16))
+
+    def test_invalid_side_widgets_are_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            path = Path(temporary_directory) / "config.json"
+            path.write_text(json.dumps({"version": 1, "side_widgets": ["Clock"]}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                driver.load_profile(path)
+
     def test_confirmed_positions_map_to_v3_image_ids(self):
         expected = {(2, 2): 11, (3, 4): 6, (3, 2): 12}
         for position, image_id in expected.items():

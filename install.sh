@@ -21,7 +21,7 @@ desktop_dir="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/mbox-streamdeck"
 
 printf '%s\n' 'Installing dependencies and device permissions (administrator authentication required)...'
-sudo pacman -S --needed --noconfirm python python-pillow python-hidapi tk playerctl wireplumber xdg-utils
+sudo pacman -S --needed --noconfirm python python-pillow python-hidapi tk playerctl wireplumber xdg-utils xdg-terminal-exec
 sudo install -m 644 "$source_dir/70-mbox-streamdeck.rules" /etc/udev/rules.d/70-mbox-streamdeck.rules
 sudo udevadm control --reload-rules
 sudo udevadm trigger --action=add --subsystem-match=hidraw --property-match=ID_VENDOR_ID=6603 --property-match=ID_MODEL_ID=1014

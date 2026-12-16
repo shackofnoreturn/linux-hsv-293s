@@ -14,6 +14,7 @@ import sys
 import tempfile
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
+from urllib.parse import urlsplit
 
 from PIL import Image, ImageOps, ImageTk
 
@@ -31,6 +32,31 @@ PRESET_ACTIONS = {
     "Mute microphone": "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle",
     "Open browser": "xdg-open https://www.google.com",
     "Custom command": None,
+}
+
+ACTION_CATEGORIES = {
+    "Media": ["Play / pause", "Next track", "Previous track", "Stop playback", "Play", "Pause"],
+    "Audio": ["Volume up", "Volume down", "Mute audio", "Mute microphone"],
+    "Applications": ["Open browser", "Open website...", "Open files", "Open terminal"],
+    "System": ["Lock screen"],
+    "Other": ["None", "Custom command"],
+}
+PRESET_ACTIONS.update({
+    "Open files": "xdg-open ~",
+    "Open terminal": "xdg-terminal-exec",
+    "Lock screen": "loginctl lock-session",
+    "Stop playback": "playerctl stop",
+    "Play": "playerctl play",
+    "Pause": "playerctl pause",
+    "Open website...": None,
+})
+PRESET_ACTIONS["Open files"] = "xdg-open " + shlex.quote(str(Path.home()))
+
+ICON_CATEGORIES = {
+    "Media": ("play", "pause", "next", "previous"),
+    "Audio": ("volume-up", "volume-down", "mute", "microphone"),
+    "Applications": ("browser", "camera", "folder", "terminal"),
+    "Productivity": ("clock", "calendar", "meeting", "chat", "lock", "record"),
 }
 
 
@@ -129,7 +155,8 @@ def save_profile(path: Path, profile: dict) -> None:
             shutil.copy2(source, destination)
         entry["image"] = destination.relative_to(path.parent).as_posix()
 
-    result = {"version": 1, "brightness": profile["brightness"], "keys": keys}
+    result = {"version": 1, "brightness": profile["brightness"], "keys": keys,
+              "side_widgets": profile.get("side_widgets", ["Off"] * 3)}
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as temporary:
         temporary_path = Path(temporary.name)
@@ -173,8 +200,10 @@ class ProfileEditor:
         self.label = tk.StringVar()
         self.command = tk.StringVar()
         self.action = tk.StringVar(value="None")
+        self.action_category = tk.StringVar(value="Other")
         self.image = tk.StringVar()
         self.brightness = tk.IntVar(value=profile["brightness"])
+        self.side_widgets = [tk.StringVar(value=value) for value in profile.get("side_widgets", ["Off"] * 3)]
         self.initialize = tk.BooleanVar(value=False)
         self.status = tk.StringVar(value="Stopped")
 
@@ -184,7 +213,7 @@ class ProfileEditor:
         root.rowconfigure(1, weight=1)
         header = ttk.Frame(root, padding=(20, 16))
         header.grid(row=0, column=0, sticky="ew")
-        ttk.Label(header, text="M Box", font=("TkDefaultFont", 18, "bold")).pack(side="left")
+        ttk.Label(header, text="M BOX", font=("TkDefaultFont", 16, "bold")).pack(side="left")
         ttk.Label(header, textvariable=self.status).pack(side="right")
         self.profile_menu = ttk.Combobox(header, textvariable=self.profile_name, state="readonly", width=18)
         self.profile_menu.pack(side="left", padx=(24, 6))
@@ -197,12 +226,12 @@ class ProfileEditor:
         content.columnconfigure(0, weight=3)
         content.columnconfigure(1, weight=2)
         content.rowconfigure(0, weight=1)
-        deck = ttk.LabelFrame(content, text="Keys", padding=12)
-        deck.grid(row=0, column=0, sticky="nsew", padx=(0, 16))
+        deck = ttk.LabelFrame(content, text="Device layout  |  Side display: experimental", padding=12)
+        deck.grid(row=0, column=0, sticky="n", padx=(0, 16))
         for column in range(5):
-            deck.columnconfigure(column, weight=1, uniform="key")
+            deck.columnconfigure(column, weight=0, uniform="key")
         for row in range(3):
-            deck.rowconfigure(row, weight=1, uniform="key")
+            deck.rowconfigure(row, weight=0, uniform="key")
             for column in range(5):
                 position = f"{row + 1}-{column + 1}"
                 button = tk.Button(deck, compound="top", image=self.empty_photo,
@@ -213,6 +242,9 @@ class ProfileEditor:
                                    command=lambda key=position: self.select_key(key))
                 button.grid(row=row, column=column, sticky="nsew", padx=3, pady=3)
                 self.buttons[position] = button
+            side = ttk.Combobox(deck, textvariable=self.side_widgets[row],
+                                values=("Off", "Clock", "Date"), state="readonly", width=8)
+            side.grid(row=row, column=5, padx=(12, 3), pady=3)
 
         panel = ttk.Frame(content)
         panel.grid(row=0, column=1, sticky="nsew")
@@ -229,15 +261,21 @@ class ProfileEditor:
         ttk.Button(image_actions, text="Built-in", command=self.choose_builtin).pack(side="left", padx=6)
         ttk.Button(image_actions, text="Remove", command=self.remove_image).pack(side="left", padx=6)
         ttk.Label(panel, text="Action").grid(row=6, column=0, sticky="w")
-        action_menu = ttk.Combobox(panel, textvariable=self.action, values=list(PRESET_ACTIONS), state="readonly")
-        action_menu.grid(row=7, column=0, columnspan=2, sticky="ew", pady=(2, 4))
-        action_menu.bind("<<ComboboxSelected>>", self.action_selected)
+        category_menu = ttk.Combobox(panel, textvariable=self.action_category, values=list(ACTION_CATEGORIES), state="readonly", width=12)
+        category_menu.grid(row=7, column=0, sticky="ew", pady=(2, 4))
+        self.action_menu = ttk.Combobox(panel, textvariable=self.action, values=ACTION_CATEGORIES["Other"], state="readonly", width=15)
+        self.action_menu.grid(row=7, column=1, sticky="ew", padx=(6, 0), pady=(2, 4))
+        category_menu.bind("<<ComboboxSelected>>", self.category_selected)
+        self.action_menu.bind("<<ComboboxSelected>>", self.action_selected)
         self.command_entry = ttk.Entry(panel, textvariable=self.command)
         self.command_entry.grid(row=8, column=0, columnspan=2, sticky="ew", pady=(0, 10))
         ttk.Button(panel, text="Remove key", command=self.remove_key).grid(row=9, column=0, sticky="w")
         ttk.Separator(panel).grid(row=10, column=0, columnspan=2, sticky="ew", pady=12)
         ttk.Label(panel, text="Brightness").grid(row=11, column=0, sticky="w")
-        ttk.Scale(panel, from_=0, to=100, variable=self.brightness).grid(row=12, column=0, sticky="ew")
+        tk.Scale(panel, from_=0, to=100, resolution=5, orient="horizontal",
+             variable=self.brightness, showvalue=False, bg=self.colors["background"],
+             fg=self.colors["foreground"], highlightthickness=0,
+             troughcolor=self.colors["surface"]).grid(row=12, column=0, sticky="ew")
         ttk.Label(panel, textvariable=self.brightness, width=4).grid(row=12, column=1)
         ttk.Checkbutton(panel, text="Clear screens before starting", variable=self.initialize).grid(row=13, column=0, columnspan=2, sticky="w", pady=(12, 0))
 
@@ -251,7 +289,7 @@ class ProfileEditor:
         self.load_selection()
         self.refresh_grid()
         self.loading = False
-        for variable in (self.label, self.command, self.image, self.brightness):
+        for variable in (self.label, self.command, self.image, self.brightness, *self.side_widgets):
             variable.trace_add("write", self.schedule_save)
         root.protocol("WM_DELETE_WINDOW", self.close)
 
@@ -278,6 +316,8 @@ class ProfileEditor:
         self.profile = _default_profile()
         self.loading = True
         self.brightness.set(self.profile["brightness"])
+        for variable in self.side_widgets:
+            variable.set("Off")
         self.load_selection()
         self.loading = False
         if self.save():
@@ -300,6 +340,8 @@ class ProfileEditor:
         self.profile = profile
         self.loading = True
         self.brightness.set(profile["brightness"])
+        for variable, value in zip(self.side_widgets, profile.get("side_widgets", ["Off"] * 3)):
+            variable.set(value)
         self.load_selection()
         self.loading = False
         self.save()
@@ -316,10 +358,27 @@ class ProfileEditor:
         self.save(interactive=False)
 
     def action_selected(self, event=None):
+        if self.action.get() == "Open website...":
+            address = simpledialog.askstring("Open website", "Website URL:", parent=self.root)
+            parsed = urlsplit(address.strip()) if address else None
+            if not parsed or parsed.scheme not in ("http", "https") or not parsed.netloc:
+                self.load_selection()
+                if address:
+                    messagebox.showerror("Invalid URL", "Enter a complete http:// or https:// URL.", parent=self.root)
+                return
+            self.command.set("xdg-open " + shlex.quote(address.strip()))
+            self.command_entry.config(state="disabled")
+            return
         command = PRESET_ACTIONS[self.action.get()]
         self.command_entry.config(state="normal" if command is None else "disabled")
         if command is not None:
             self.command.set(command)
+
+    def category_selected(self, event=None):
+        choices = ACTION_CATEGORIES[self.action_category.get()]
+        self.action_menu.config(values=choices)
+        self.action.set(choices[0])
+        self.action_selected()
 
     def remember_selection(self):
         entry = {"label": self.label.get(), "image": self.image.get() or None,
@@ -339,6 +398,9 @@ class ProfileEditor:
         self.command.set(entry.get("command") or "")
         command = self.command.get()
         self.action.set(next((name for name, value in PRESET_ACTIONS.items() if value == command), "Custom command"))
+        category = next(name for name, actions in ACTION_CATEGORIES.items() if self.action.get() in actions)
+        self.action_category.set(category)
+        self.action_menu.config(values=ACTION_CATEGORIES[category])
         self.command_entry.config(state="normal" if self.action.get() == "Custom command" else "disabled")
         self.loading = was_loading
 
@@ -371,7 +433,30 @@ class ProfileEditor:
                           highlightbackground=self.colors["accent"] if position == self.position else self.colors["background"])
 
     def choose_builtin(self):
-        self.choose_image(Path(__file__).parent / "icons")
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Choose an icon")
+        dialog.transient(self.root)
+        dialog.configure(bg=self.colors["background"])
+        tabs = ttk.Notebook(dialog)
+        tabs.pack(fill="both", expand=True, padx=16, pady=16)
+        dialog.photos = []
+        for category, names in ICON_CATEGORIES.items():
+            frame = ttk.Frame(tabs, padding=12)
+            tabs.add(frame, text=category)
+            for index, name in enumerate(names):
+                path = Path(__file__).parent / "icons" / f"{name}.png"
+                try:
+                    with Image.open(path) as image:
+                        photo = ImageTk.PhotoImage(ImageOps.fit(image.convert("RGB"), (64, 64)))
+                except OSError:
+                    continue
+                dialog.photos.append(photo)
+                def select_icon(selected=path):
+                    self.image.set(str(selected))
+                    self.remember_selection()
+                    self.refresh_grid()
+                    dialog.destroy()
+                ttk.Button(frame, image=photo, text=name.replace("-", " ").title(), compound="top", command=select_icon).grid(row=index // 4, column=index % 4, padx=4, pady=4)
 
     def choose_image(self, initial_dir=None):
         path = filedialog.askopenfilename(parent=self.root, title="Choose key image",
@@ -402,6 +487,7 @@ class ProfileEditor:
     def save(self, interactive=True):
         self.remember_selection()
         self.profile["brightness"] = self.brightness.get()
+        self.profile["side_widgets"] = [variable.get() for variable in self.side_widgets]
         try:
             save_profile(self.profile_file(self.current_profile_name), self.profile)
             save_profile(self.active_path, self.profile)

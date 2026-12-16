@@ -32,6 +32,55 @@ class GraphicalEditorTests(unittest.TestCase):
             with patch.dict(os.environ, {"XDG_CONFIG_HOME": temporary_directory}):
                 self.assertEqual(gui.default_profile_path(), Path(temporary_directory) / "mbox-streamdeck" / "config.json")
 
+    def test_side_widgets_are_saved(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            path = Path(temporary_directory) / "config.json"
+            profile = {"version": 1, "brightness": 50, "keys": {}, "side_widgets": ["Clock", "Date", "Off"]}
+            gui.save_profile(path, profile)
+            self.assertEqual(driver.load_profile(path)["side_widgets"], ["Clock", "Date", "Off"])
+
+    def test_website_action_requires_valid_url(self):
+        from unittest.mock import Mock
+        editor = gui.ProfileEditor.__new__(gui.ProfileEditor)
+        editor.action = Mock()
+        editor.action.get.return_value = "Open website..."
+        editor.command = Mock()
+        editor.command_entry = Mock()
+        editor.root = Mock()
+        with patch.object(gui.simpledialog, "askstring", return_value="https://example.com/a?b=1"):
+            editor.action_selected()
+        self.assertEqual(editor.command.set.call_args.args[0], "xdg-open 'https://example.com/a?b=1'")
+
+    def test_side_widget_render_is_80_pixels(self):
+        from datetime import datetime
+        with Image.open(BytesIO(driver.render_side_widget("Clock", datetime(2026, 1, 1, 12, 30)))) as image:
+            self.assertEqual(image.size, (80, 80))
+
+    def test_key_grid_stays_fixed_and_brightness_steps_by_five(self):
+        try:
+            root = tk.Tk()
+        except tk.TclError as error:
+            self.skipTest(f"No graphical session: {error}")
+        self.addCleanup(root.destroy)
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            editor = gui.ProfileEditor(root, Path(temporary_directory) / "config.json", gui._default_profile())
+            root.geometry("900x600")
+            root.update()
+            key = editor.buttons["1-1"]
+            original = (key.winfo_width(), key.winfo_height())
+            root.geometry("1600x900")
+            root.update()
+            self.assertEqual((key.winfo_width(), key.winfo_height()), original)
+            def scales(widget):
+                result = [widget] if isinstance(widget, tk.Scale) else []
+                for child in widget.winfo_children():
+                    result.extend(scales(child))
+                return result
+            slider = scales(root)[0]
+            self.assertEqual(float(slider.cget("resolution")), 5.0)
+            slider.set(63)
+            self.assertEqual(editor.brightness.get(), 65)
+
     def test_application_starts_driver_automatically(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             path = Path(temporary_directory) / "profile.json"
