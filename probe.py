@@ -3,10 +3,28 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
 import json
+import os
+from pathlib import Path
+import platform
 import sys
 from collections.abc import Mapping, Sequence
 from typing import Any
+
+SYSFS_ATTRIBUTES = (
+    "bInterfaceClass",
+    "bInterfaceNumber",
+    "bInterfaceProtocol",
+    "bInterfaceSubClass",
+    "idProduct",
+    "idVendor",
+    "manufacturer",
+    "modalias",
+    "product",
+    "serial",
+    "uevent",
+)
 
 
 def _text(value: Any) -> str:
@@ -15,6 +33,73 @@ def _text(value: Any) -> str:
     if isinstance(value, bytes):
         return value.decode("utf-8", errors="replace")
     return str(value)
+
+
+def _json_safe(value: Any) -> Any:
+    if isinstance(value, bytes):
+        return value.decode("utf-8", errors="replace")
+    if isinstance(value, Mapping):
+        return {str(key): _json_safe(item) for key, item in value.items()}
+    if isinstance(value, Sequence) and not isinstance(value, str):
+        return [_json_safe(item) for item in value]
+    return value
+
+
+def _linux_sysfs_metadata(device: Mapping[str, Any]) -> dict[str, Any] | None:
+    if platform.system() != "Linux":
+        return None
+
+    device_path = _text(device.get("path"))
+    if not device_path.startswith("/dev/hidraw"):
+        return None
+
+    sysfs_path = Path("/sys/class/hidraw") / Path(device_path).name / "device"
+    try:
+        resolved_path = sysfs_path.resolve(strict=True)
+    except OSError as error:
+        return {"lookup_error": str(error), "sysfs_path": str(sysfs_path)}
+
+    metadata: dict[str, Any] = {
+        "sysfs_path": str(resolved_path),
+        "ancestors": [],
+    }
+    report_descriptor = None
+    current_path = resolved_path
+    while current_path != current_path.parent:
+        attributes = {}
+        for attribute in SYSFS_ATTRIBUTES:
+            try:
+                value = (current_path / attribute).read_text(encoding="utf-8").strip()
+            except (OSError, UnicodeError):
+                continue
+            if value:
+                attributes[attribute] = value
+
+        if attributes:
+            metadata["ancestors"].append(
+                {"path": str(current_path), "attributes": attributes}
+            )
+
+        descriptor_path = current_path / "report_descriptor"
+        if report_descriptor is None:
+            try:
+                descriptor = descriptor_path.read_bytes()
+            except OSError:
+                pass
+            else:
+                report_descriptor = {
+                    "path": str(descriptor_path),
+                    "length": len(descriptor),
+                    "hex": descriptor.hex(),
+                }
+
+        if current_path.name == "sys":
+            break
+        current_path = current_path.parent
+
+    if report_descriptor is not None:
+        metadata["report_descriptor"] = report_descriptor
+    return metadata
 
 
 def _matches(device: Mapping[str, Any], query: str | None) -> bool:
@@ -46,6 +131,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("--match", help="Filter by manufacturer or product text.")
     parser.add_argument("--json", action="store_true", help="Print JSON output.")
+    parser.add_argument(
+        "--output",
+        default="probe-results.json",
+        help="Save the full report here (default: probe-results.json).",
+    )
+    parser.add_argument(
+        "--no-save", action="store_true", help="Do not write a report file."
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -65,8 +158,31 @@ def main(argv: Sequence[str] | None = None) -> int:
             int(item.get("interface_number", -1)),
         )
     )
+    report = {
+        "captured_at_utc": datetime.now(timezone.utc).isoformat(),
+        "platform": platform.platform(),
+        "devices": [],
+    }
+    for device in devices:
+        entry = {"hidapi": _json_safe(device)}
+        sysfs_metadata = _linux_sysfs_metadata(device)
+        if sysfs_metadata is not None:
+            entry["linux_sysfs"] = sysfs_metadata
+        report["devices"].append(entry)
+
+    report_json = json.dumps(report, indent=2, ensure_ascii=False)
+    if not args.no_save:
+        try:
+            output_path = Path(args.output)
+            output_path.write_text(report_json + os.linesep, encoding="utf-8")
+        except OSError as error:
+            print(f"Could not save report to {args.output}: {error}", file=sys.stderr)
+            return 1
+        message_stream = sys.stderr if args.json else sys.stdout
+        print(f"Saved {len(devices)} HID device(s) to {args.output}", file=message_stream)
+
     if args.json:
-        print(json.dumps(devices, indent=2, default=str))
+        print(report_json)
     elif devices:
         print("\n\n".join(_format_device(item) for item in devices))
     else:
@@ -76,3 +192,4 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

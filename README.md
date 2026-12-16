@@ -30,17 +30,19 @@ Connect the M Box and list all HID devices as JSON. Match the candidate by vendo
 python probe.py --json
 ```
 
+The probe automatically saves the complete scan to `probe-results.json`, including every HIDAPI field, capture time, platform, and (on Linux) readable sysfs USB/interface attributes and the HID report descriptor in hex. Missing sysfs values usually mean the kernel or permissions do not expose them; HIDAPI cannot fill in strings the device does not provide. Use `--output another-file.json` to choose another filename or `--no-save` to disable file output. The JSON file is not ignored, so it can be committed and pushed from Omarchy.
+
 If the Linux product string matches the Windows observation, the text filter can narrow the output:
 
 ```sh
 python probe.py --match 'HOTSPOTEKUSB HID DEMO'
 ```
 
-The probe only enumerates HID descriptors. It does not open devices or send reports. Record each matching interface's usage page, usage, path, and product/manufacturer strings. Run the dependency-free tests with `python -m unittest discover -s tests -v`.
+The probe only enumerates HID descriptors and reads Linux sysfs metadata. It does not open devices or send reports. Review `probe-results.json` for each matching interface's usage page, usage, path, USB identity, serial, and report descriptor. Run the dependency-free tests with `python -m unittest discover -s tests -v`.
 
 ## Driver status
 
 This is a discovery utility, not yet a functional button/display driver. WSL USB forwarding was attempted but the device did not attach, so native Linux is the preferred environment for the next hardware check. After confirming the descriptors on Omarchy, inspect the official Windows/macOS software or USB traffic to determine button input and display/lighting report formats. Avoid sending output reports until their format is understood.
 
-The repository is local and has not been published to GitHub.
+The public repository is https://github.com/shackofnoreturn/linux-hsv-293s.
 
