@@ -60,22 +60,42 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(console_report, saved_report)
         self.assertIn("captured_at_utc", saved_report)
 
-    def test_linux_sysfs_metadata_includes_serial_and_report_descriptor(self):
+    def test_linux_usb_topology_path_includes_sysfs_and_report_descriptor(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
-            device_path = Path(temporary_directory) / "hid-device"
-            device_path.mkdir()
-            (device_path / "report_descriptor").write_bytes(b"\x05\x01\x09\x06")
-            (device_path / "serial").write_text("device-serial\n", encoding="utf-8")
+            sysfs_root = Path(temporary_directory)
+            usb_device_path = sysfs_root / "devices/1-5"
+            interface_path = usb_device_path / "1-5:1.0"
+            hid_device_path = interface_path / "0003:6603:1014.0001"
+            hid_device_path.mkdir(parents=True)
+            (interface_path / "bInterfaceNumber").write_text("00\n", encoding="utf-8")
+            (usb_device_path / "idVendor").write_text("6603\n", encoding="utf-8")
+            (usb_device_path / "idProduct").write_text("1014\n", encoding="utf-8")
+            (usb_device_path / "serial").write_text("device-serial\n", encoding="utf-8")
+            interface_link = sysfs_root / "bus/usb/devices/1-5:1.0"
+            interface_link.parent.mkdir(parents=True)
+            interface_link.symlink_to(interface_path, target_is_directory=True)
+            (hid_device_path / "report_descriptor").write_bytes(
+                b"\x05\x01\x09\x06"
+            )
+            (hid_device_path / "uevent").write_text(
+                "HID_ID=0003:00006603:00001014\n", encoding="utf-8"
+            )
 
-            with patch("probe.platform.system", return_value="Linux"), patch.object(
-                Path, "resolve", return_value=device_path
-            ):
-                metadata = probe._linux_sysfs_metadata({"path": "/dev/hidraw0"})
+            with patch("probe.platform.system", return_value="Linux"):
+                metadata = probe._linux_sysfs_metadata(
+                    {"path": "1-5:1.0"}, sysfs_root=sysfs_root
+                )
 
         self.assertIsNotNone(metadata)
-        self.assertEqual(metadata["ancestors"][0]["attributes"]["serial"], "device-serial")
+        self.assertEqual(metadata["ancestors"][0]["attributes"]["bInterfaceNumber"], "00")
+        usb_device = next(
+            item for item in metadata["ancestors"] if "idVendor" in item["attributes"]
+        )
+        self.assertEqual(usb_device["attributes"]["idVendor"], "6603")
+        self.assertEqual(usb_device["attributes"]["serial"], "device-serial")
         self.assertEqual(metadata["report_descriptor"]["hex"], "05010906")
         self.assertEqual(metadata["report_descriptor"]["length"], 4)
+        self.assertIn("HID_ID", metadata["report_descriptor"]["hid_device_attributes"]["uevent"])
 
 
 if __name__ == "__main__":

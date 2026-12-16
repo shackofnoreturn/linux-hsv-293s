@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import sys
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -45,15 +46,22 @@ def _json_safe(value: Any) -> Any:
     return value
 
 
-def _linux_sysfs_metadata(device: Mapping[str, Any]) -> dict[str, Any] | None:
+def _linux_sysfs_metadata(
+    device: Mapping[str, Any], sysfs_root: Path = Path("/sys")
+) -> dict[str, Any] | None:
     if platform.system() != "Linux":
         return None
 
     device_path = _text(device.get("path"))
-    if not device_path.startswith("/dev/hidraw"):
+    if device_path.startswith("/dev/hidraw"):
+        sysfs_path = (
+            sysfs_root / "class/hidraw" / Path(device_path).name / "device"
+        )
+    elif re.fullmatch(r"\d+-[\d.]+:\d+\.\d+", device_path):
+        sysfs_path = sysfs_root / "bus/usb/devices" / device_path
+    else:
         return None
 
-    sysfs_path = Path("/sys/class/hidraw") / Path(device_path).name / "device"
     try:
         resolved_path = sysfs_path.resolve(strict=True)
     except OSError as error:
@@ -80,18 +88,32 @@ def _linux_sysfs_metadata(device: Mapping[str, Any]) -> dict[str, Any] | None:
                 {"path": str(current_path), "attributes": attributes}
             )
 
-        descriptor_path = current_path / "report_descriptor"
-        if report_descriptor is None:
+        descriptor_paths = [current_path / "report_descriptor"]
+        descriptor_paths.extend(current_path.glob("*/report_descriptor"))
+        for descriptor_path in descriptor_paths:
+            if report_descriptor is not None:
+                break
             try:
                 descriptor = descriptor_path.read_bytes()
             except OSError:
-                pass
-            else:
-                report_descriptor = {
-                    "path": str(descriptor_path),
-                    "length": len(descriptor),
-                    "hex": descriptor.hex(),
-                }
+                continue
+            hid_device_attributes = {}
+            for attribute in SYSFS_ATTRIBUTES:
+                try:
+                    value = (descriptor_path.parent / attribute).read_text(
+                        encoding="utf-8"
+                    ).strip()
+                except (OSError, UnicodeError):
+                    continue
+                if value:
+                    hid_device_attributes[attribute] = value
+            report_descriptor = {
+                "path": str(descriptor_path),
+                "length": len(descriptor),
+                "hex": descriptor.hex(),
+            }
+            if hid_device_attributes:
+                report_descriptor["hid_device_attributes"] = hid_device_attributes
 
         if current_path.name == "sys":
             break
