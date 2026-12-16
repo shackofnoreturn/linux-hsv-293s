@@ -1,0 +1,56 @@
+{
+  "captured_at_utc": "2026-12-16T15:30:46.418010+00:00",
+  "platform": "Linux-7.2.11-arch1-1-x86_64-with-glibc2.44",
+  "device": {
+    "bus_path": "1-5",
+    "vendor_id": "6603",
+    "product_id": "1014",
+    "release": "0002",
+    "manufacturer": "HOTSPOTEKUSB",
+    "product": "HOTSPOTEKUSB HID DEMO",
+    "serial": "4250D278113B",
+    "sysfs_path": "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-5",
+    "interfaces": [
+      {
+        "number": "00",
+        "class": "03",
+        "subclass": "00",
+        "protocol": "00",
+        "sysfs_path": "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-5/1-5:1.0",
+        "hidraw": [
+          {
+            "name": "hidraw12",
+            "path": "/dev/hidraw12"
+          }
+        ],
+        "report_descriptor": {
+          "length": 54,
+          "hex": "06a0ff0901a1010902a10006a1ff090309041580257f350045ff75089600028102090509061580257f350045ff75089600049102c0c0"
+        }
+      },
+      {
+        "number": "01",
+        "class": "03",
+        "subclass": "01",
+        "protocol": "01",
+        "sysfs_path": "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-5/1-5:1.1",
+        "hidraw": [
+          {
+            "name": "hidraw13",
+            "path": "/dev/hidraw13"
+          }
+        ],
+        "report_descriptor": {
+          "length": 63,
+          "hex": "05010906a101050719e029e71500250175019508810295017508810395057501050819012905910295017503910395067508150025ff0507190029658100c0"
+        }
+      }
+    ]
+  },
+  "sessions": [
+    {
+      "label": "baseline (no control pressed)",
+      "events": []
+    }
+  ]
+}
