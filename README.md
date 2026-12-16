@@ -22,7 +22,7 @@ The app starts the device automatically. Select a key to choose a built-in or cu
 
 Choose **New profile** to create a separate layout, and switch between profiles using the dropdown. Keep the app open to use key actions. The optional **Clear screens before starting** setting erases all key images before applying the profile.
 
-The three selectors beside the key grid configure side-display clock and date widgets. Use **Export** and **Import** to move a profile and its images between computers. Imported profiles can run commands, so only import profiles you trust.
+The three selectors beside the key grid configure side-display clock, date and memory widgets. To switch layouts from the deck, assign **Other → Switch profile** to a key and enter an existing profile name. Use **Export** and **Import** to move a profile and its images between computers. Imported profiles can run commands, so only import profiles you trust.
 
 Custom commands run with your user account. Only use commands and profiles you trust.
 

@@ -20,6 +20,35 @@ import driver
 
 @unittest.skipIf(tk is None, "Tk and Pillow are required")
 class GraphicalEditorTests(unittest.TestCase):
+    def test_deck_key_switches_to_named_profile(self):
+        try:
+            root = tk.Tk()
+        except tk.TclError as error:
+            self.skipTest(f"No graphical session: {error}")
+        root.withdraw()
+        self.addCleanup(root.destroy)
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            path = Path(temporary_directory) / "config.json"
+            editor = gui.ProfileEditor(root, path, gui._default_profile())
+            editor.label.set("Default key")
+            with patch.object(gui.simpledialog, "askstring", return_value="Work"):
+                editor.new_profile()
+            editor.label.set("Work key")
+            self.assertTrue(editor.save())
+            editor.profile_name.set("Default")
+            editor.switch_profile()
+            editor.action.set("Switch profile...")
+            with patch.object(gui.simpledialog, "askstring", return_value="Work"):
+                editor.action_selected()
+            self.assertTrue(editor.save())
+            entry = driver.load_profile(path)["keys"]["1-1"]
+            self.assertEqual(entry["switch_profile"], "Work")
+            driver._launch_profile_action(path, "1-1", entry)
+            editor.check_profile_switch_request()
+            self.assertEqual(editor.current_profile_name, "Work")
+            self.assertEqual(editor.label.get(), "Work key")
+            self.assertEqual(driver.load_profile(editor.profile_file("Default"))["keys"]["1-1"]["label"], "Default key")
+
     def test_diagnostics_do_not_export_serial_or_commands(self):
         device = {"serial": "private-serial", "interfaces": []}
         with patch.object(gui, "discover_device", return_value=device), patch.object(gui, "_find_vendor_interface", return_value=None):

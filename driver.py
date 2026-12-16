@@ -14,6 +14,7 @@ import select
 import shlex
 import subprocess
 import sys
+import tempfile
 from threading import Event, Lock, Thread
 import time
 from pathlib import Path
@@ -191,10 +192,15 @@ def load_profile(path: Path) -> dict[str, Any]:
         image = entry.get("image")
         command = entry.get("command")
         label = entry.get("label", "")
+        switch_profile = entry.get("switch_profile")
         if image is not None and not isinstance(image, str):
             raise ValueError(f"key image for {position} must be a path string")
         if not isinstance(label, str):
             raise ValueError(f"key label for {position} must be a string")
+        if switch_profile is not None and (not isinstance(switch_profile, str) or not switch_profile or not all(character.isalnum() or character in " -_" for character in switch_profile)):
+            raise ValueError(f"invalid profile target for {position}")
+        if switch_profile and command:
+            raise ValueError(f"key {position} cannot have both a command and profile target")
         if command is not None:
             if not isinstance(command, str):
                 raise ValueError(f"key command for {position} must be a string")
@@ -203,10 +209,27 @@ def load_profile(path: Path) -> dict[str, Any]:
             except ValueError as error:
                 raise ValueError(f"invalid command for {position}: {error}") from error
         normalized_keys[position] = {"label": label, "image": image, "command": command}
+        if switch_profile:
+            normalized_keys[position]["switch_profile"] = switch_profile
     widgets = profile.get("side_widgets", ["Off", "Off", "Off"])
-    if not isinstance(widgets, list) or len(widgets) != 3 or any(widget not in ("Off", "Clock", "Date") for widget in widgets):
-        raise ValueError("side_widgets must contain three Off, Clock or Date selections")
+    if not isinstance(widgets, list) or len(widgets) != 3 or any(widget not in ("Off", "Clock", "Date", "Memory") for widget in widgets):
+        raise ValueError("side_widgets must contain three valid widget selections")
     return {"version": 1, "brightness": brightness, "keys": normalized_keys, "side_widgets": widgets}
+
+
+def memory_usage() -> str:
+    try:
+        values = {}
+        for line in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines():
+            name, _, value = line.partition(":")
+            if name in ("MemTotal", "MemAvailable"):
+                values[name] = int(value.split()[0])
+        total, available = values["MemTotal"], values["MemAvailable"]
+        if total <= 0 or not 0 <= available <= total:
+            raise ValueError("Invalid memory values")
+        return f"RAM {round((total - available) * 100 / total)}%"
+    except (OSError, KeyError, ValueError, IndexError):
+        return "RAM --"
 
 
 def render_side_widget(widget: str, now: datetime) -> bytes:
@@ -217,7 +240,7 @@ def render_side_widget(widget: str, now: datetime) -> bytes:
         font = ImageFont.truetype("DejaVuSans-Bold.ttf", 16)
     except OSError:
         font = ImageFont.load_default()
-    value = now.strftime("%H:%M" if widget == "Clock" else "%d %b")
+    value = memory_usage() if widget == "Memory" else now.strftime("%H:%M" if widget == "Clock" else "%d %b")
     draw.text((40, 40), value, font=font, fill="white", anchor="mm")
     image = image.transpose(Image.Transpose.ROTATE_90)
     output = BytesIO()
@@ -238,6 +261,17 @@ def update_side_widgets(fd: int, previous: list[str], current: list[str], now: d
 
 
 def _launch_profile_action(profile_path: Path, position: str, entry: dict[str, Any]) -> None:
+    target = entry.get("switch_profile")
+    if target:
+        request = profile_path.parent / "profile-switch-request"
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=profile_path.parent, delete=False) as temporary:
+            temporary_path = Path(temporary.name)
+            temporary.write(target)
+        try:
+            os.replace(temporary_path, request)
+        finally:
+            temporary_path.unlink(missing_ok=True)
+        return
     command = entry.get("command")
     if not command:
         return

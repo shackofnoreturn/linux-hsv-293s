@@ -41,7 +41,7 @@ ACTION_CATEGORIES = {
     "Audio": ["Volume up", "Volume down", "Mute audio", "Mute microphone"],
     "Applications": ["Open browser", "Open website...", "Open application...", "Open files", "Open terminal"],
     "System": ["Lock screen"],
-    "Other": ["None", "Custom command"],
+    "Other": ["None", "Switch profile...", "Custom command"],
 }
 PRESET_ACTIONS.update({
     "Open files": "xdg-open ~",
@@ -52,6 +52,7 @@ PRESET_ACTIONS.update({
     "Pause": "playerctl pause",
     "Open website...": None,
     "Open application...": None,
+    "Switch profile...": None,
 })
 PRESET_ACTIONS["Open files"] = "xdg-open " + shlex.quote(str(Path.home()))
 
@@ -144,6 +145,8 @@ def save_profile(path: Path, profile: dict) -> None:
             if not source.is_file():
                 raise ValueError(f"Image for key {position} not found: {source}")
         keys[position] = {"label": entry.get("label", ""), "image": image, "command": command}
+        if entry.get("switch_profile"):
+            keys[position]["switch_profile"] = entry["switch_profile"]
 
     for position, entry in keys.items():
         if not entry["image"]:
@@ -264,6 +267,7 @@ class ProfileEditor:
         self.buttons = {}
         self.label = tk.StringVar()
         self.command = tk.StringVar()
+        self.switch_target = None
         self.action = tk.StringVar(value="None")
         self.action_category = tk.StringVar(value="Other")
         self.image = tk.StringVar()
@@ -311,7 +315,7 @@ class ProfileEditor:
                 button.grid(row=row, column=column, sticky="nsew", padx=3, pady=3)
                 self.buttons[position] = button
             side = ttk.Combobox(deck, textvariable=self.side_widgets[row],
-                                values=("Off", "Clock", "Date"), state="readonly", width=8)
+                                values=("Off", "Clock", "Date", "Memory"), state="readonly", width=8)
             side.grid(row=row, column=5, padx=(12, 3), pady=3)
 
         panel = ttk.Frame(content)
@@ -466,6 +470,20 @@ class ProfileEditor:
         self.save(interactive=False)
 
     def action_selected(self, event=None):
+        if self.action.get() == "Switch profile...":
+            names = list(self.profile_menu.cget("values"))
+            target = simpledialog.askstring("Switch profile", "Profile name (available: " + ", ".join(names) + "):", parent=self.root)
+            if target not in names:
+                self.load_selection()
+                if target:
+                    messagebox.showerror("Unknown profile", "Choose an existing profile name.", parent=self.root)
+                return
+            self.switch_target = target
+            self.command.set("")
+            self.command_entry.config(state="disabled")
+            self.schedule_save()
+            return
+        self.switch_target = None
         if self.action.get() == "Open application...":
             path = filedialog.askopenfilename(parent=self.root, title="Choose an application", initialdir="/usr/bin")
             if not path:
@@ -503,6 +521,8 @@ class ProfileEditor:
     def remember_selection(self):
         entry = {"label": self.label.get(), "image": self.image.get() or None,
                  "command": self.command.get() or None}
+        if self.switch_target:
+            entry["switch_profile"] = self.switch_target
         if any(entry.values()):
             self.profile["keys"][self.position] = entry
         else:
@@ -512,12 +532,13 @@ class ProfileEditor:
         was_loading = self.loading
         self.loading = True
         entry = self.profile["keys"].get(self.position, {})
+        self.switch_target = entry.get("switch_profile")
         self.heading.config(text=f"Key {self.position}")
         self.label.set(entry.get("label") or "")
         self.image.set(entry.get("image") or "")
         self.command.set(entry.get("command") or "")
         command = self.command.get()
-        self.action.set(next((name for name, value in PRESET_ACTIONS.items() if value == command), "Custom command"))
+        self.action.set("Switch profile..." if self.switch_target else next((name for name, value in PRESET_ACTIONS.items() if value == command), "Custom command"))
         category = next(name for name, actions in ACTION_CATEGORIES.items() if self.action.get() in actions)
         self.action_category.set(category)
         self.action_menu.config(values=ACTION_CATEGORIES[category])
@@ -660,6 +681,7 @@ class ProfileEditor:
             return
         result = self.process.poll()
         if result is None:
+            self.check_profile_switch_request()
             self.root.after(500, self.check_process)
             return
         self.error_log.seek(0)
@@ -682,6 +704,23 @@ class ProfileEditor:
             if "Permission denied opening" in error:
                 error += "\n\nReconnect the device after installation. If access is still denied, check that your desktop session is active."
             messagebox.showerror("Device stopped", error or f"Driver exited with status {result}.", parent=self.root)
+
+    def check_profile_switch_request(self):
+        request = self.active_path.parent / "profile-switch-request"
+        try:
+            target = request.read_text(encoding="utf-8").strip()
+            request.unlink()
+        except FileNotFoundError:
+            return
+        except OSError as error:
+            self.status.set(f"Profile switch failed: {error}")
+            return
+        if target not in self.profile_menu.cget("values"):
+            self.status.set(f"Profile not found: {target}")
+            return
+        if target != self.current_profile_name:
+            self.profile_name.set(target)
+            self.switch_profile()
 
     def stop(self):
         if self.reconnect_timer is not None:

@@ -122,13 +122,13 @@ The user confirmed live brightness, profile switching, preset actions, and Clock
 - [ ] Hardware-test automatic reconnect after unplugging the device or resuming from sleep. The GUI retries detected disconnects without repeating clear-all initialization.
 - [x] Import and export profiles, including images, brightness, side widgets and commands.
 - [x] Offer configurable application and website launch actions without command entry.
-- [ ] Switch profiles using a deck key.
+- [ ] Hardware-test profile switching using a deck key. Profile targets are structured data, and the running GUI handles requests through the same save-and-switch path as its dropdown.
 - [ ] Add live status indicators for audio mute and media playback.
 - [ ] Extend graphical diagnostics export with opt-in input captures. The current export includes basic platform, dependency and device-access checks but excludes profiles, serial numbers and captured input.
 - [ ] Add autostart and a tray control that keeps actions running when the window closes.
 - [ ] Add configurable keyboard shortcuts and multi-action sequences.
 - [ ] Add OBS scene and recording controls, meeting controls and a soundboard.
-- [ ] Add system monitoring widgets for CPU, memory and audio status.
+- [ ] Add system monitoring widgets for CPU and audio status. Memory usage is available as a side widget, updated once per minute; hardware-test it on Omarchy.
 - [ ] Add context-aware profile switching and nested folders.
 
 Stream-deck workflows commonly include production, gaming, creative work, communication, productivity and coding. The current action categories cover media, audio, applications and system controls; other integrations above need their own implementation and testing. See [Elgato's workflow and feature overview](https://www.elgato.com/us/en/p/stream-deck-mk2-black).

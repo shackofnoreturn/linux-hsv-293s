@@ -11,6 +11,20 @@ import driver
 
 
 class DriverFeatureTests(unittest.TestCase):
+    def test_memory_widget_reports_usage_and_missing_data(self):
+        with patch.object(Path, "read_text", return_value="MemTotal: 1000 kB\nMemAvailable: 350 kB\n"):
+            self.assertEqual(driver.memory_usage(), "RAM 65%")
+        with patch.object(Path, "read_text", side_effect=OSError("unavailable")):
+            self.assertEqual(driver.memory_usage(), "RAM --")
+
+    def test_profile_switch_target_validation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "profile.json"
+            for entry in ({"switch_profile": "../other"}, {"switch_profile": "Work", "command": "echo hi"}):
+                path.write_text(json.dumps({"version": 1, "keys": {"1-1": entry}}), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    driver.load_profile(path)
+
     def test_listener_reports_device_removal(self):
         with patch.object(driver.select, "select", return_value=([42], [], [])), patch.object(driver.os, "read", side_effect=OSError(errno.EIO, "I/O error")):
             with self.assertRaisesRegex(OSError, "Device disconnected"):
