@@ -7,9 +7,53 @@ import unittest
 from pathlib import Path
 
 import capture_input
+import driver
 
 
 class CaptureInputTests(unittest.TestCase):
+    def test_driver_decodes_all_confirmed_key_ids_and_states(self):
+        expected_positions = {
+            0x0D: (1, 1), 0x0A: (1, 2), 0x07: (1, 3), 0x04: (1, 4), 0x01: (1, 5),
+            0x0E: (2, 1), 0x0B: (2, 2), 0x08: (2, 3), 0x05: (2, 4), 0x02: (2, 5),
+            0x0F: (3, 1), 0x0C: (3, 2), 0x09: (3, 3), 0x06: (3, 4), 0x03: (3, 5),
+        }
+        for key_id, position in expected_positions.items():
+            report = b"ACK\x00\x00OK\x00\x00" + bytes((key_id, 0x01)) + bytes(501)
+            events = driver.parse_input_report(report)
+            self.assertEqual(len(events), 1)
+            self.assertEqual((events[0].row, events[0].column), position)
+            self.assertTrue(events[0].pressed)
+
+    def test_driver_parses_press_release_and_ignores_invalid_state(self):
+        prefix = b"ACK\x00\x00OK\x00\x00"
+        report = prefix + b"\x0d\x01" + prefix + b"\x0d\x00" + prefix + b"\x0d\x02"
+
+        events = driver.parse_input_report(report)
+
+        self.assertEqual(len(events), 2)
+        self.assertEqual([event.pressed for event in events], [True, False])
+        self.assertEqual([(event.row, event.column) for event in events], [(1, 1), (1, 1)])
+
+    def test_driver_initialization_writes_exact_four_zero_padded_reports(self):
+        read_fd, write_fd = os.pipe()
+        try:
+            commands = driver.initialize_deck(write_fd)
+            raw = bytearray()
+            while len(raw) < 4 * 1025:
+                raw.extend(os.read(read_fd, 4 * 1025 - len(raw)))
+        finally:
+            os.close(read_fd)
+            os.close(write_fd)
+
+        reports = [bytes(raw[index:index + 1025]) for index in range(0, len(raw), 1025)]
+        self.assertEqual(commands, ["DIS", "LIG 100", "CLE all", "STP"])
+        self.assertEqual([report[:13] for report in reports], [
+            b"\x00CRT\x00\x00DIS\x00\x00\x00\x00",
+            b"\x00CRT\x00\x00LIG\x00\x00\x64\x00",
+            b"\x00CRT\x00\x00CLE\x00\x00\x00\xff",
+            b"\x00CRT\x00\x00STP\x00\x00\x00\x00",
+        ])
+
     def test_capture_window_keeps_reports_queued_before_window_start(self):
         read_fd, write_fd = os.pipe()
         fcntl.fcntl(read_fd, fcntl.F_SETFL, os.O_NONBLOCK)

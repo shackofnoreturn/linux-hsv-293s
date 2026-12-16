@@ -40,6 +40,24 @@ python probe.py --match 'HOTSPOTEKUSB HID DEMO'
 
 The probe only enumerates HID descriptors and reads Linux sysfs metadata. It does not open devices or send reports. Review `probe-results.json` for each matching interface's usage page, usage, path, USB identity, serial, and report descriptor. Run the dependency-free tests with `python -m unittest discover -s tests -v`.
 
+## Listen for Button Events
+
+The first functional driver layer is available in `driver.py`. Default mode opens only the vendor interface for reading and does not send anything:
+
+```sh
+python driver.py listen
+```
+
+If the deck has not been initialized by its vendor software, opt in to the captured 293V3-family startup and heartbeat:
+
+```sh
+python driver.py listen --initialize
+```
+
+Initialization sends `DIS`, `LIG 100`, `CLE all`, and `STP`, then sends `CONNECT` every eight seconds. **This clears all button images on the deck.** Stop the listener with Ctrl+C. If access is denied, use the udev permissions described below once that task is implemented, or run with `sudo` for now.
+
+The listener prints physical row/column and down/up state. All 15 key IDs were observed on this unit: top row `0x0d, 0x0a, 0x07, 0x04, 0x01`; middle row `0x0e, 0x0b, 0x08, 0x05, 0x02`; bottom row `0x0f, 0x0c, 0x09, 0x06, 0x03`. Each report begins `ACK\0\0OK\0\0`; key ID is byte 9 and state is byte 10 (`0x01` down, `0x00` up). The listener decodes the captured 512-byte input reports.
+
 ## Capture button input
 
 After pulling the latest changes, run the guided capture utility while the M Box is connected. The default remains read-only:
@@ -82,15 +100,17 @@ The unit in the captures identifies as `HOTSPOTEKUSB HID DEMO`, VID/PID `6603:10
 
 - [x] USB identity and composite HID layout: vendor-defined interface `00` (`hidraw14` in the capture) and boot-keyboard interface `01` (`hidraw15`). Node numbers can change after reconnecting.
 - [x] Read-only discovery of the USB identity and report descriptors.
-- [x] Vendor-interface input format: 512-byte reports with `ACK\0\0OK\0\0` prefix, key code at byte 9 and state at byte 10. For physical `1-1`, two presses produced `0x0d 0x01` and two releases produced `0x0d 0x00`.
-- [x] A host initialization sequence containing `DIS`, `LIG 100`, `CLE all`, and `STP` visibly clears the key screens. `CONNECT` is sent periodically by the current diagnostic profile; input was captured after that sequence.
+- [x] Vendor-interface input format: 512-byte reports with `ACK\0\0OK\0\0` prefix, key code at byte 9 and state at byte 10 (`0x01` down, `0x00` up).
+- [x] All 15 physical key positions and their key IDs, captured as one down/up pair per key.
+- [x] A host initialization sequence containing `DIS`, `LIG 100`, `CLE all`, and `STP` visibly clears the key screens. `CONNECT` was sent periodically during the successful full-key capture.
 - [x] The capture tool records labeled input bytes and preserves reports already queued when a capture window begins.
+- [x] A persistent command-line listener is implemented with read-only default behavior and an explicit initialize option.
 
 ### Core driver targets
 
-- [ ] Finish the physical key map. The HSV-293S reference profile predicts top row IDs `0x0d, 0x0a, 0x07, 0x04, 0x01`, middle row `0x0e, 0x0b, 0x08, 0x05, 0x02`, and bottom row `0x0f, 0x0c, 0x09, 0x06, 0x03`. Confirm each key on this unit before making that mapping authoritative.
-- [ ] Implement a persistent input listener with press and release events, reconnect/error handling, and a simple command-line event display.
-- [ ] Implement the v3 connection lifecycle: `DIS`, brightness setup, clear/commit handling, periodic `CONNECT` heartbeat, and clean shutdown. Do not send `CLE all` during ordinary startup if preserving saved button images is required; make clearing an explicit operation.
+- [x] Map all 15 physical keys and decode press/release reports on this unit.
+- [x] Implement the first persistent input listener with command-line events, 293V3 startup, and periodic heartbeat.
+- [ ] Add robust disconnect/reconnect handling and define a clean shutdown policy. Do not send `CLE all` during ordinary startup if preserving saved button images is required; initialization stays opt-in because it clears the screens.
 - [ ] Implement per-key LCD writes after the input path is stable. Family references indicate 15 JPEG key displays and 1024-byte output reports. Verify this unit's actual resolution, rotation, image numbering, packet boundaries, pacing, commit command, and which report descriptor's sizes the kernel expects before enabling display writes by default.
 - [ ] Add adjustable backlight brightness using the family `LIG` command; verify range, behavior at zero, and whether it persists across reconnects.
 - [ ] Add explicit user-facing commands for identify/probe, listen, set brightness, set one key image, clear one key, and clear all keys, with destructive screen-clearing actions clearly named.
