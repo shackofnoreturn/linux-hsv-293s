@@ -1,27 +1,33 @@
 import json
 import errno
 import os
+import queue
+import random
+import subprocess
 import tempfile
 import unittest
 from datetime import datetime
 from io import BytesIO
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 
 try:
     from PIL import Image
 except ImportError:
     Image = None
 
-import driver
+from mbox_streamdeck.device import driver
+from mbox_streamdeck.device import key_render
+from mbox_streamdeck.runtime.deck_runtime import DeckRuntime
+from mbox_streamdeck.runtime.deck_types import Frame
 
 
 class DriverFeatureTests(unittest.TestCase):
     def test_initial_profile_upload_renders_key_label_at_selected_size(self):
         profile = {"brightness": 75, "font_size": "Big", "keys": {"1-1": {"image": "icon.png", "label": "Play"}}}
-        with patch.object(driver, "_write_all"), patch.object(driver, "encode_key_image", return_value=b"jpeg") as encode, patch.object(driver, "set_key_image", return_value=3) as upload:
-            driver.apply_profile(42, Path("/profile/config.json"), profile, initialize=False)
-        encode.assert_called_once_with(Path("/profile/icon.png"), "Play", "Big")
+        with patch.object(driver, "_write_all"), patch.object(driver, "key_image_jpeg", return_value=b"jpeg") as render, patch.object(driver, "set_key_image", return_value=3) as upload:
+            driver.apply_profile(42, Path("/profile/config.json"), profile, initialize=False, runtime=DeckRuntime(None))
+        render.assert_called_once_with(Path("/profile/config.json"), profile["keys"]["1-1"], "Big", None)
         upload.assert_called_once_with(42, b"jpeg", driver.image_id_for_position(1, 1), wake=False)
 
     def test_font_size_defaults_and_rejects_invalid_values(self):
@@ -39,9 +45,9 @@ class DriverFeatureTests(unittest.TestCase):
     def test_font_size_and_label_edits_redraw_only_affected_keys(self):
         old = {"brightness": 100, "font_size": "Small", "keys": {"1-1": {"image": "icon.png", "label": "Play"}}}
         new = {"brightness": 100, "font_size": "Big", "keys": {"1-1": {"image": "icon.png", "label": "Play"}}}
-        with patch.object(driver, "encode_key_image", return_value=b"jpeg") as encode, patch.object(driver, "set_key_image") as upload:
-            driver.update_profile(42, Path("/profile/config.json"), old, new)
-        encode.assert_called_once_with(Path("/profile/icon.png"), "Play", "Big")
+        with patch.object(driver, "key_image_jpeg", return_value=b"jpeg") as render, patch.object(driver, "set_key_image") as upload:
+            driver.update_profile(42, Path("/profile/config.json"), old, new, DeckRuntime(None))
+        render.assert_called_once_with(Path("/profile/config.json"), new["keys"]["1-1"], "Big", None)
         upload.assert_called_once_with(42, b"jpeg", driver.image_id_for_position(1, 1), wake=False)
 
     def test_side_widget_font_change_refreshes_enabled_sections(self):
@@ -55,7 +61,7 @@ class DriverFeatureTests(unittest.TestCase):
     def test_label_only_and_long_text_render_within_key(self):
         for size in ("Small", "Medium", "Big"):
             for label in ("Mute microphone", "A very long device label that needs to fit"):
-                with Image.open(BytesIO(driver.encode_key_image(None, label, size))) as image:
+                with Image.open(BytesIO(key_render.encode_key_image(None, label, size))) as image:
                     self.assertEqual(image.size, (112, 112))
                     self.assertEqual(image.format, "JPEG")
 
@@ -64,9 +70,9 @@ class DriverFeatureTests(unittest.TestCase):
         from PIL import ImageDraw
         canvas = Image.new("RGB", (112, 112))
         draw = ImageDraw.Draw(canvas)
-        sizes = [driver.fitted_font(draw, "12:34", size, 106, 60).size for size in (16, 24, 32)]
+        sizes = [key_render.fitted_font(draw, "12:34", size, 106, 60).size for size in (16, 24, 32)]
         self.assertEqual(sizes, [16, 24, 32])
-        with Image.open(BytesIO(driver.encode_key_image(None, "Play", "Big"))) as image:
+        with Image.open(BytesIO(key_render.encode_key_image(None, "Play", "Big"))) as image:
             self.assertGreater(sum(1 for pixel in image.convert("RGB").getdata() if min(pixel) > 180), 10)
 
     def test_run_dispatches_feature_from_key_press(self):
@@ -76,19 +82,24 @@ class DriverFeatureTests(unittest.TestCase):
             device = {"product": "M Box", "vendor_id": "6603", "product_id": "1014", "serial": None}
             interface = {"hidraw": [{"path": "/dev/hidraw-test"}]}
 
-            def receive_key(fd, heartbeat, on_press, key_labels, on_tick):
-                on_press(driver.KeyEvent(0x0d, 1, 1, True))
+            state_file = Path(temporary_directory) / "deck-state.json"
+
+            def receive_key(fd, heartbeat, on_key, key_labels, on_tick):
+                on_key(driver.KeyEvent(0x0d, 1, 1, True))
+                on_key(driver.KeyEvent(0x0d, 1, 1, False))
 
             with patch.object(driver.platform, "system", return_value="Linux"), \
                  patch.object(driver, "discover_device", return_value=device), \
                  patch.object(driver, "_find_vendor_interface", return_value=interface), \
                  patch.object(driver.os, "open", return_value=42), \
                  patch.object(driver.os, "close"), \
+                 patch.object(driver.os, "O_NONBLOCK", 0, create=True), \
+                 patch.object(driver, "default_state_file", return_value=state_file), \
                  patch.object(driver, "apply_profile", return_value=2), \
                  patch.object(driver, "listen", side_effect=receive_key), \
-                 patch.object(driver, "perform_feature_action") as perform:
+                 patch.object(driver, "set_key_image") as upload:
                 self.assertEqual(driver.main(["run", str(path)]), 0)
-            perform.assert_called_once_with(42, 1, 1, "dice", "Medium")
+            upload.assert_called_once_with(42, ANY, driver.image_id_for_position(1, 1), wake=False)
 
     def test_feature_actions_validate_and_restore_key(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -100,23 +111,26 @@ class DriverFeatureTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 driver.load_profile(path)
             with patch.object(driver, "_write_all") as write:
-                driver.update_profile(42, path, profile, {"brightness": 100, "keys": {}})
+                driver.update_profile(42, path, profile, {"brightness": 100, "keys": {}}, DeckRuntime(None))
             self.assertEqual(write.call_args_list[0].args[1], driver.build_clear_report(driver.image_id_for_position(1, 1)))
 
     @unittest.skipIf(Image is None, "Pillow is required")
     def test_feature_result_is_a_key_sized_jpeg(self):
-        with Image.open(BytesIO(driver.render_feature_result("COIN", "heads"))) as image:
+        entry = {"feature": "coin", "options": {}}
+        frame = Frame(caption="COIN", value="HEADS")
+        with Image.open(BytesIO(driver.key_image_jpeg(Path("/profile/config.json"), entry, "Medium", frame))) as image:
             self.assertEqual(image.size, (112, 112))
             self.assertEqual(image.format, "JPEG")
 
     def test_feature_action_uploads_result_to_selected_key(self):
-        with patch.object(driver.features, "random_result", return_value="heads") as random_result, \
-             patch.object(driver, "render_feature_result", return_value=b"jpeg") as render, \
-             patch.object(driver, "set_key_image") as upload:
-            driver.perform_feature_action(42, 2, 2, "coin")
-        random_result.assert_called_once_with("coin")
-        render.assert_called_once_with("COIN", "heads", "Medium")
-        upload.assert_called_once_with(42, b"jpeg", driver.image_id_for_position(2, 2), wake=False)
+        runtime = DeckRuntime(None, clock=lambda: 0.0, rng=random.Random(1))
+        entry = {"feature": "coin", "options": {}}
+        runtime.set_keys({"2-2": entry})
+        runtime.press("2-2")
+        outcome = runtime.release("2-2")
+        with patch.object(driver, "set_key_image", return_value=2) as upload:
+            driver.draw_key(42, Path("/profile/config.json"), "2-2", entry, "Medium", outcome.frame)
+        upload.assert_called_once_with(42, ANY, driver.image_id_for_position(2, 2), wake=False)
 
     def test_input_parser_decodes_known_keys_and_ignores_malformed_states(self):
         report = b"noise" + driver.ACK_PREFIX + bytes([0x0D, 0x01]) + driver.ACK_PREFIX + bytes([0xFF, 0x02])
@@ -132,10 +146,10 @@ class DriverFeatureTests(unittest.TestCase):
             path = Path(temporary_directory) / "wide.png"
             Image.new("RGBA", (240, 120), (255, 0, 0, 128)).save(path)
 
-            encoded = driver.encode_key_image(path)
+            encoded = driver.key_image_jpeg(Path(temporary_directory) / "config.json", {"image": str(path)}, "Medium")
 
         with Image.open(BytesIO(encoded)) as image:
-            self.assertEqual(image.size, (driver.KEY_IMAGE_WIDTH, driver.KEY_IMAGE_HEIGHT))
+            self.assertEqual(image.size, (key_render.KEY_SIZE, key_render.KEY_SIZE))
             self.assertEqual(image.format, "JPEG")
             self.assertEqual(image.mode, "RGB")
 
@@ -175,8 +189,11 @@ class DriverFeatureTests(unittest.TestCase):
             path = Path(directory) / "profile.json"
             path.write_text(json.dumps({"version": 1, "keys": {"1-1": {"actions": ["notify-send one", "notify-send 'two words'"]}}}), encoding="utf-8")
             profile = driver.load_profile(path)
+            runtime = DeckRuntime(None)
+            runtime.set_keys(profile["keys"])
+            outcome = runtime.press("1-1")
             with patch.object(driver.subprocess, "Popen") as launch:
-                driver._launch_profile_action(path, "1-1", profile["keys"]["1-1"])
+                driver.perform_effects(outcome, path, queue.Queue())
             self.assertEqual([call.args[0] for call in launch.call_args_list], [["notify-send", "one"], ["notify-send", "two words"]])
             path.write_text(json.dumps({"version": 1, "keys": {"1-1": {"actions": ["'unterminated"]}}}), encoding="utf-8")
             with self.assertRaises(ValueError):
@@ -213,8 +230,8 @@ class DriverFeatureTests(unittest.TestCase):
     def test_profile_update_only_writes_changed_brightness_and_images(self):
         previous = {"brightness": 30, "keys": {"1-1": {"image": "old.png"}, "2-2": {"image": "remove.png"}}}
         current = {"brightness": 70, "keys": {"1-1": {"image": "new.png"}}}
-        with patch.object(driver, "_write_all") as write, patch.object(driver, "encode_key_image", return_value=b"jpeg"), patch.object(driver, "set_key_image") as upload:
-            driver.update_profile(42, Path("/profile/config.json"), previous, current)
+        with patch.object(driver, "_write_all") as write, patch.object(driver, "key_image_jpeg", return_value=b"jpeg"), patch.object(driver, "set_key_image") as upload:
+            driver.update_profile(42, Path("/profile/config.json"), previous, current, DeckRuntime(None))
         upload.assert_called_once_with(42, b"jpeg", driver.image_id_for_position(1, 1), wake=False)
         reports = [call.args[1] for call in write.call_args_list]
         self.assertIn(driver._output_report(b"LIG", brightness=70), reports)
@@ -243,17 +260,17 @@ class DriverFeatureTests(unittest.TestCase):
         self.assertEqual(reports[2][5:], bytes(1020))
 
     def test_set_image_targets_only_selected_key_without_global_clear(self):
-        read_fd, write_fd = os.pipe()
         image = b"\xff\xd8sample"
-        try:
-            count = driver.set_key_image(write_fd, image, 11)
-            raw = bytearray()
-            while len(raw) < count * 1025:
-                raw.extend(os.read(read_fd, count * 1025 - len(raw)))
-        finally:
-            os.close(read_fd)
-            os.close(write_fd)
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            path = Path(temporary_directory) / "reports.bin"
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | getattr(os, "O_BINARY", 0))
+            try:
+                count = driver.set_key_image(fd, image, 11)
+            finally:
+                os.close(fd)
+            raw = path.read_bytes()
 
+        self.assertEqual(len(raw), count * 1025)
         reports = [bytes(raw[i:i + 1025]) for i in range(0, len(raw), 1025)]
         self.assertEqual(count, 5)
         self.assertEqual(reports[0][:9], b"\x00CRT\x00\x00DIS")
@@ -309,38 +326,68 @@ class DriverFeatureTests(unittest.TestCase):
             device = {"product": "M Box", "vendor_id": "6603", "product_id": "1014", "serial": None}
             interface = {"hidraw": [{"path": "/dev/hidraw-test"}]}
 
-            def receive_key(fd, heartbeat, on_press, key_labels, on_tick):
+            def receive_key(fd, heartbeat, on_key, key_labels, on_tick):
                 self.assertTrue(heartbeat)
                 self.assertEqual(key_labels, {"1-1": "Mic"})
-                on_press(driver.KeyEvent(0x0d, 1, 1, True))
+                on_key(driver.KeyEvent(0x0d, 1, 1, True))
 
             with patch.object(driver.platform, "system", return_value="Linux"), \
                  patch.object(driver, "discover_device", return_value=device), \
                  patch.object(driver, "_find_vendor_interface", return_value=interface), \
                  patch.object(driver.os, "open", return_value=42), \
                  patch.object(driver.os, "close"), \
+                 patch.object(driver.os, "O_NONBLOCK", 0, create=True), \
+                 patch.object(driver, "default_state_file", return_value=Path(temporary_directory) / "deck-state.json"), \
                  patch.object(driver, "apply_profile", return_value=2), \
                  patch.object(driver, "listen", side_effect=receive_key), \
                  patch.object(driver.subprocess, "Popen") as launch:
                 self.assertEqual(driver.main(["run", str(path)]), 0)
-            launch.assert_called_once_with(["notify-send", "Mic on"], cwd=path.parent)
+            launch.assert_called_once_with(["notify-send", "Mic on"], cwd=path.parent, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
 
-    def test_run_profile_sends_brightness_and_resolved_key_image_without_clear(self):
+    def test_profile_apply_sends_display_off_then_brightness(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             profile_path = Path(temporary_directory) / "config.json"
             profile_path.write_text("{}", encoding="utf-8")
             profile = {"version": 1, "brightness": 35, "keys": {}}
-            read_fd, write_fd = os.pipe()
+            report_path = Path(temporary_directory) / "reports.bin"
+            fd = os.open(report_path, os.O_WRONLY | os.O_CREAT | getattr(os, "O_BINARY", 0))
             try:
-                count = driver.apply_profile(write_fd, profile_path, profile, initialize=False)
-                raw = os.read(read_fd, count * 1025)
+                count = driver.apply_profile(fd, profile_path, profile, initialize=False, runtime=DeckRuntime(None))
             finally:
-                os.close(read_fd)
-                os.close(write_fd)
+                os.close(fd)
+            raw = report_path.read_bytes()
 
         self.assertEqual(count, 2)
         self.assertEqual(raw[:9], b"\x00CRT\x00\x00DIS")
         self.assertEqual(raw[1025:1037], b"\x00CRT\x00\x00LIG\x00\x00\x23")
+
+    @unittest.skipIf(Image is None, "Pillow is required")
+    def test_key_image_resolves_profile_relative_paths(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            profile_path = Path(temporary_directory) / "config.json"
+            (Path(temporary_directory) / "icons").mkdir()
+            Image.new("RGB", (64, 64), (255, 0, 0)).save(Path(temporary_directory) / "icons" / "red.png")
+            encoded = driver.key_image_jpeg(profile_path, {"label": "", "image": "icons/red.png"}, "Medium")
+
+        with Image.open(BytesIO(encoded)) as image:
+            red, green, blue = image.convert("RGB").getpixel((10, 10))
+        self.assertTrue(red > 200 and green < 80 and blue < 80)
+
+    def test_command_only_catalog_key_draws_its_icon(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            path = Path(temporary_directory) / "config.json"
+            path.write_text(json.dumps({"version": 1, "keys": {"1-1": {"command": "playerctl play-pause"}}}), encoding="utf-8")
+            profile = driver.load_profile(path)
+            with patch.object(driver, "_write_all"), patch.object(driver, "set_key_image", return_value=2) as upload:
+                driver.apply_profile(42, path, profile, initialize=False, runtime=DeckRuntime(None))
+        upload.assert_called_once_with(42, ANY, driver.image_id_for_position(1, 1), wake=False)
+
+    def test_changing_a_catalog_command_redraws_the_key(self):
+        previous = {"brightness": 100, "keys": {"1-1": {"label": "", "image": "", "command": "playerctl play-pause"}}}
+        current = {"brightness": 100, "keys": {"1-1": {"label": "", "image": "", "command": "playerctl next"}}}
+        with patch.object(driver, "_write_all"), patch.object(driver, "set_key_image", return_value=2) as upload:
+            driver.update_profile(42, Path("/profile/config.json"), previous, current, DeckRuntime(None))
+        upload.assert_called_once_with(42, ANY, driver.image_id_for_position(1, 1), wake=False)
 
 
 if __name__ == "__main__":

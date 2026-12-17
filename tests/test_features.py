@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import features
+from mbox_streamdeck.runtime import features
 
 
 class FeatureTests(unittest.TestCase):

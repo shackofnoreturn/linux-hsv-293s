@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import probe
+from tools import probe
 
 
 class ProbeTests(unittest.TestCase):
@@ -60,6 +60,7 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(console_report, saved_report)
         self.assertIn("captured_at_utc", saved_report)
 
+    @unittest.skipUnless(os.name == "posix", "sysfs fixtures use colon-separated names")
     def test_linux_usb_topology_path_includes_sysfs_and_report_descriptor(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             sysfs_root = Path(temporary_directory)
@@ -81,7 +82,7 @@ class ProbeTests(unittest.TestCase):
                 "HID_ID=0003:00006603:00001014\n", encoding="utf-8"
             )
 
-            with patch("probe.platform.system", return_value="Linux"):
+            with patch("tools.probe.platform.system", return_value="Linux"):
                 metadata = probe._linux_sysfs_metadata(
                     {"path": "1-5:1.0"}, sysfs_root=sysfs_root
                 )

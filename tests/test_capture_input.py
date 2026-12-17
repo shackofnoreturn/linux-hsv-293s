@@ -1,4 +1,3 @@
-import fcntl
 import os
 import tempfile
 import threading
@@ -6,11 +5,15 @@ import time
 import unittest
 from pathlib import Path
 
-import capture_input
-import driver
+from mbox_streamdeck.device import capture_input
+from mbox_streamdeck.device import driver
+
+if os.name == "posix":
+    import fcntl
 
 
 class CaptureInputTests(unittest.TestCase):
+    @unittest.skipUnless(os.name == "posix", "capture tool requires Linux")
     def test_capture_save_creates_output_directory(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             path = Path(temporary_directory) / "captures" / "custom.json"
@@ -42,17 +45,12 @@ class CaptureInputTests(unittest.TestCase):
         self.assertEqual([(event.row, event.column) for event in events], [(1, 1), (1, 1)])
 
     def test_driver_initialization_writes_exact_four_zero_padded_reports(self):
-        read_fd, write_fd = os.pipe()
-        try:
-            commands = driver.initialize_deck(write_fd)
-            raw = bytearray()
-            while len(raw) < 4 * 1025:
-                raw.extend(os.read(read_fd, 4 * 1025 - len(raw)))
-        finally:
-            os.close(read_fd)
-            os.close(write_fd)
+        with tempfile.TemporaryFile() as device:
+            commands = driver.initialize_deck(device.fileno())
+            device.seek(0)
+            raw = device.read()
 
-        reports = [bytes(raw[index:index + 1025]) for index in range(0, len(raw), 1025)]
+        reports = [raw[index:index + 1025] for index in range(0, len(raw), 1025)]
         self.assertEqual(commands, ["DIS", "LIG 100", "CLE all", "STP"])
         self.assertEqual([report[:13] for report in reports], [
             b"\x00CRT\x00\x00DIS\x00\x00\x00\x00",
@@ -61,6 +59,7 @@ class CaptureInputTests(unittest.TestCase):
             b"\x00CRT\x00\x00STP\x00\x00\x00\x00",
         ])
 
+    @unittest.skipUnless(os.name == "posix", "non-blocking pipes use fcntl")
     def test_capture_window_keeps_reports_queued_before_window_start(self):
         read_fd, write_fd = os.pipe()
         fcntl.fcntl(read_fd, fcntl.F_SETFL, os.O_NONBLOCK)
@@ -140,6 +139,7 @@ class CaptureInputTests(unittest.TestCase):
             ],
         )
 
+    @unittest.skipUnless(os.name == "posix", "non-blocking pipes use fcntl")
     def test_capture_window_records_read_only_input_bytes(self):
         read_fd, write_fd = os.pipe()
         fcntl.fcntl(read_fd, fcntl.F_SETFL, os.O_NONBLOCK)
@@ -169,6 +169,7 @@ class CaptureInputTests(unittest.TestCase):
         self.assertEqual(events[0]["interface"], "00")
         self.assertIn("captured_at_utc", events[0])
 
+    @unittest.skipUnless(os.name == "posix", "sysfs fixtures use colon-separated names")
     def test_discovers_matching_usb_hid_interface_and_hidraw_node(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)

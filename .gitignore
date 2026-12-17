@@ -4,4 +4,5 @@ __pycache__/
 config.json
 /icons/key-*
 /captures/
+/probe-results.json
 

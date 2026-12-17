@@ -17,10 +17,27 @@ python -m unittest discover -s tests -v
 Run the read-only discovery probe:
 
 ```sh
-python probe.py --json
+python tools/probe.py --json
 ```
 
 It saves a complete report to `probe-results.json` by default, including HIDAPI fields and Linux sysfs metadata/report descriptors when available.
+
+## Project Layout
+
+```text
+gui.py, driver.py, configure.py, features.py   launchers; the installer copies them to ~/.local/share/mbox-streamdeck/
+mbox_streamdeck/
+  actions.py      action catalog shared by the editor and the driver
+  configure.py    terminal profile editor
+  runtime/        deck state, key handlers and effects; imports nothing from device or gui
+  device/         HID transport, input capture and key rendering
+  gui/            Tk editor; main.py is the entry point
+icons/            bundled key images and the README photo
+tools/            developer tools (probe.py, generate_icons.py); not installed
+tests/            unit tests
+```
+
+The editor starts `driver.py` from the application root as a child process, which is why the launcher stays at the root. Keep the layering one way: actions, then runtime, then device, then gui.
 
 ## Hardware Identity
 
@@ -30,7 +47,7 @@ Observed on the tested unit:
 - Manufacturer: `HOTSPOTEKUSB`
 - Product: `HOTSPOTEKUSB HID DEMO`
 - USB release: `0002`
-- Serial: `4250D278113B`
+- Serial: redacted; not stored in this repository
 - Composite HID interfaces: vendor-defined interface `00` and boot-keyboard interface `01`
 - Vendor interface report descriptor: 54 bytes; input report size 512 bytes, output report size 1024 bytes
 - Keyboard interface report descriptor: 63 bytes
@@ -71,8 +88,8 @@ Every output HID report is 1024 payload bytes plus the leading report-ID byte (`
 
 ## Capture Tools and Evidence
 
-- `probe.py`: passive enumeration and sysfs/report-descriptor metadata.
-- `capture_input.py`: guided, labeled input capture. `--activate-keys` and `--wake-screen` are diagnostic alternatives; `--mirabox-v3-init` runs the full startup/heartbeat profile.
+- `tools/probe.py`: passive enumeration and sysfs/report-descriptor metadata.
+- `mbox_streamdeck/device/capture_input.py`, run with `python3 -m mbox_streamdeck.device.capture_input`: guided, labeled input capture. `--activate-keys` and `--wake-screen` are diagnostic alternatives; `--mirabox-v3-init` runs the full startup/heartbeat profile.
 - `driver.py`: current user-facing listener, brightness and image commands.
 - Original input captures were removed after extracting the verified mappings. New captures default to `captures/input-capture.json`, which is ignored by Git; `--output` overrides the path.
 - Original USB traces, probe results and evtest logs have been removed from the workspace. The keyboard-class node enumerated but produced no key transitions during the earlier test.
@@ -87,13 +104,13 @@ Capture JSON/pcap files include device serials, USB paths and input data. Review
 
 `gui.py` is the graphical profile editor. It uses Tk and Pillow, copies selected images under `icons/`, and starts or stops the profile runner. The original terminal editor remains available as `configure.py`. `driver.py run config.json` applies the profile and listens for key-down actions, printing configured labels with each key event; `--initialize` first clears the entire panel. Profile commands are parsed with `shlex` and launched as argument lists without a shell. Treat profiles as executable user configuration and run only profiles you trust.
 
-`install.sh` installs Arch packages and the early udev rule with sudo, copies the application into the user's home, migrates a checkout profile only if no installed profile exists, registers a desktop launcher and starts the GUI. `--no-launch` permits testing or installation without a desktop session. The GUI stores its default profile in `$XDG_CONFIG_HOME/mbox-streamdeck/` or `~/.config/mbox-streamdeck/`, automatically starts the driver, and detects the desktop color scheme on launch. The udev rule imports USB properties and grants `uaccess` to vendor interface `00` before `73-seat-late.rules`; hardware/session validation is still required.
+`install.sh` installs Arch packages and the early udev rule with sudo, copies the application into the user's home, migrates a checkout profile only if no installed profile exists, registers a desktop launcher and autostart entry, then starts the GUI. `--no-launch` skips starting it, for testing or installation without a desktop session. The GUI stores its default profile in `$XDG_CONFIG_HOME/mbox-streamdeck/` or `~/.config/mbox-streamdeck/`, automatically starts the driver, and detects the desktop color scheme on launch. The udev rule imports USB properties and grants `uaccess` to vendor interface `00` before `73-seat-late.rules`; hardware/session validation is still required.
 
 The previous mapping sent image IDs 11, 6 and 12 for coordinates 1-1, 2-1 and 1-2 respectively. Hardware placed those images at 2-2, 3-4 and 3-2. These match the input IDs for those physical positions, so the current mapping uses the captured input ID for each image; the other twelve positions remain inferred. The user confirmed the counterclockwise encoder rotation gives the correct orientation, and that brightness and saved profile images apply on hardware.
 
 The GUI saves named profiles and atomically updates the active profile after edits. The running listener watches for profile changes and applies only changed brightness and key images, clearing removed images individually. Heartbeat writes are serialized with updates. Preset actions use `playerctl`, `wpctl` and `xdg-open`; custom commands remain argv-only.
 
-The user confirmed live brightness, profile switching, preset actions, and Clock and Date widgets on all three side sections work on Omarchy.
+The user confirmed live brightness, switching profiles from the GUI dropdown, preset actions, and Clock and Date widgets on all three side sections work on Omarchy. Switching profiles from a deck key is not yet hardware-tested.
 
 ## Feature Roadmap
 
@@ -125,7 +142,7 @@ The user confirmed live brightness, profile switching, preset actions, and Clock
 - [ ] Hardware-test profile switching using a deck key. Profile targets are structured data, and the running GUI handles requests through the same save-and-switch path as its dropdown.
 - [x] Add live status indicators for audio mute and media playback. The Audio side widget reports sink mute state and playerctl playback state.
 - [x] Extend graphical diagnostics export with opt-in input captures. The default export excludes profiles, serial numbers and captured input.
-- [ ] Add autostart and a tray control that keeps actions running when the window closes. The installer now registers desktop autostart; tray integration remains to be implemented.
+- [ ] Add a tray control that keeps actions running when the window closes. The installer already registers desktop autostart; tray integration remains to be implemented.
 - [ ] Add configurable keyboard shortcuts.
 - [x] Add multi-action sequences as validated argv commands for deck-key actions.
 - [ ] Add OBS scene and recording controls, meeting controls and a soundboard.
@@ -134,28 +151,28 @@ The user confirmed live brightness, profile switching, preset actions, and Clock
 
 ### More Feature Ideas
 
-`features.py` contains preliminary helpers for several ideas below. A helper alone is not a finished deck feature; the items remain open until usable and verified. Dice and coin actions are selectable in the action dialog and render results on the key, pending hardware verification.
+Items marked [x] are implemented in the action catalog (`mbox_streamdeck/actions.py`) and deck feature handlers (`mbox_streamdeck/runtime/deck_features.py`), pending hardware verification on Omarchy. Items marked Partial are only partly built. The `features.py` command-line helper (`mbox_streamdeck/runtime/features.py`) offers helpers for some of these ideas, but a helper alone is not a deck feature.
 
-- [ ] Pomodoro timer with configurable focus and break durations and a key countdown.
-- [ ] Reusable countdown timers with an on-device countdown and desktop notification.
-- [ ] Stopwatch with start, pause and reset actions.
-- [ ] World-clock widget with selectable cities and time zones.
+- [x] Pomodoro timer with configurable focus and break durations and a key countdown.
+- [x] Reusable countdown timers with an on-device countdown and desktop notification.
+- [x] Stopwatch with start, pause and reset actions. Hold the key to reset.
+- [ ] World-clock widget with selectable cities and time zones. Partial: a key shows one time zone; a multi-city display is not built.
 - [ ] Next calendar event widget using an explicitly configured calendar source.
 - [ ] Weather and forecast widgets for a selected location and provider.
-- [ ] Daily affirmation or quote key with a customizable local collection.
-- [ ] Virtual dice roller with selectable dice sizes; six-sided key action implemented, pending hardware test.
-- [ ] Random-choice picker for configurable lists.
-- [ ] Coin-flip key displaying heads or tails; key action implemented, pending hardware test.
-- [ ] Customizable bingo card with buttons to mark and reset squares.
-- [ ] Scorekeeper with configurable teams, adjustments and reset confirmation.
-- [ ] Habit tracker with daily check-ins and an optional streak display.
-- [ ] Quick text snippets inserted into the focused application when supported.
+- [x] Daily affirmation or quote key with a customizable local collection. Each press shows a random quote, not a daily one.
+- [x] Virtual dice roller with selectable dice sizes d4, d6, d8, d10, d12, d20 and d100.
+- [x] Random-choice picker for configurable lists.
+- [x] Coin-flip key displaying heads or tails.
+- [ ] Customizable bingo card with buttons to mark and reset squares. Partial: a 3x3 or 5x5 card marks a random square on each press and holds to reset; choosing squares is not built.
+- [ ] Scorekeeper with configurable teams, adjustments and reset confirmation. Partial: one named score with a configurable step; hold resets immediately, and teams and confirmation are not built.
+- [x] Habit tracker with daily check-ins and a streak display. The streak is always shown on the key.
+- [x] Quick text snippets inserted into the focused application when supported. Copy is the default; typing needs `wtype` or `xdotool`.
 - [ ] Opt-in clipboard history picker with a clear-history action.
-- [ ] Open a random item from a user-maintained bookmark collection.
+- [x] Open a random item from a user-maintained bookmark collection.
 - [ ] Image slideshow for idle keys with configurable interval.
 - [ ] Animated key icons with adjustable frame rate and device-write limits.
-- [ ] Color palette tool with saved swatches and copyable color codes.
-- [ ] Network reachability widget for a user-specified host with configurable polling.
+- [x] Color palette tool with saved swatches and copyable color codes. Each press copies the next hex code.
+- [ ] Network reachability widget for a user-specified host with configurable polling. Partial: a key checks a host and port on each press; polling is not built.
 
 Stream-deck workflows commonly include production, gaming, creative work, communication, productivity and coding. The current action categories cover media, audio, applications and system controls; other integrations above need their own implementation and testing. See [Elgato's workflow and feature overview](https://www.elgato.com/us/en/p/stream-deck-mk2-black).
 

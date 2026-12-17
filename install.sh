@@ -29,7 +29,11 @@ sudo udevadm trigger --action=add --subsystem-match=hidraw --property-match=ID_V
 sudo udevadm settle
 
 mkdir -p "$app_dir" "$desktop_dir" "$autostart_dir" "$config_dir"
-install -m 644 "$source_dir/gui.py" "$source_dir/driver.py" "$source_dir/configure.py" "$source_dir/capture_input.py" "$source_dir/features.py" "$app_dir/"
+rm -rf "$app_dir/mbox_streamdeck"
+# Flat modules from earlier installs; the package replaces them.
+rm -f "$app_dir"/actions.py "$app_dir"/capture_input.py "$app_dir"/deck_features.py "$app_dir"/deck_runtime.py "$app_dir"/deck_types.py "$app_dir"/effects.py "$app_dir"/key_render.py "$app_dir"/gui_*.py
+tar -C "$source_dir" --exclude=__pycache__ -cf - mbox_streamdeck | tar -C "$app_dir" -xf -
+install -m 644 "$source_dir/gui.py" "$source_dir/driver.py" "$source_dir/configure.py" "$source_dir/features.py" "$app_dir/"
 mkdir -p "$app_dir/icons"
 install -m 644 "$source_dir/icons/"*.png "$app_dir/icons/"
 if [[ ! -e "$config_dir/config.json" && -f "$source_dir/config.json" ]]; then
