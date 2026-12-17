@@ -20,6 +20,47 @@ import driver
 
 @unittest.skipIf(tk is None, "Tk and Pillow are required")
 class GraphicalEditorTests(unittest.TestCase):
+    def test_theme_styles_tabs_and_dropdowns_in_both_modes(self):
+        try:
+            root = tk.Tk()
+        except tk.TclError as error:
+            self.skipTest(f"No graphical session: {error}")
+        root.withdraw()
+        self.addCleanup(root.destroy)
+        for dark in (True, False):
+            colors = gui.apply_theme(root, dark)
+            style = gui.ttk.Style(root)
+            self.assertEqual(root.cget("background"), colors["background"])
+            self.assertEqual(style.lookup("TNotebook.Tab", "foreground"), colors["foreground"])
+            self.assertEqual(style.lookup("TCombobox", "fieldbackground", ("readonly",)), colors["surface"])
+
+    def test_action_gallery_tiles_and_default_icons(self):
+        try:
+            root = tk.Tk()
+        except tk.TclError as error:
+            self.skipTest(f"No graphical session: {error}")
+        root.update()
+        self.addCleanup(root.destroy)
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            editor = gui.ProfileEditor(root, Path(temporary_directory) / "config.json", gui._default_profile())
+            editor.open_action_dialog()
+            root.update()
+            names = [name for actions in gui.ACTION_CATEGORIES.values() for name in actions]
+            self.assertEqual(set(editor.action_tiles), set(names))
+            self.assertEqual(set(gui.ACTION_DETAILS), set(names))
+            self.assertGreaterEqual(editor.action_dialog.winfo_width(), 620)
+            self.assertEqual(editor.action_tabs.index("end"), len(gui.ACTION_CATEGORIES))
+            for name in names:
+                description, icon = gui.ACTION_DETAILS[name]
+                self.assertTrue(description)
+                self.assertTrue((Path(gui.__file__).parent / "icons" / f"{icon}.png").is_file())
+                self.assertTrue(editor.action_tiles[name].cget("image"))
+            editor.choose_action("Roll a die")
+            self.assertEqual(Path(editor.image.get()).name, "play.png")
+            editor.image.set("/custom/image.png")
+            editor.choose_action("Flip a coin")
+            self.assertEqual(editor.image.get(), "/custom/image.png")
+
     def test_fun_action_can_be_configured_and_reloaded(self):
         try:
             root = tk.Tk()

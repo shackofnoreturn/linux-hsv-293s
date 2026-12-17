@@ -67,6 +67,31 @@ ICON_CATEGORIES = {
     "Productivity": ("clock", "calendar", "meeting", "chat", "lock", "record"),
 }
 
+ACTION_DETAILS = {
+    "Play / pause": ("Toggle playback in your media player.", "play"),
+    "Next track": ("Skip to the next track.", "next"),
+    "Previous track": ("Return to the previous track.", "previous"),
+    "Stop playback": ("Stop the current media player.", "pause"),
+    "Play": ("Resume playback in your media player.", "play"),
+    "Pause": ("Pause the current media player.", "pause"),
+    "Volume up": ("Raise the default output volume by 5%.", "volume-up"),
+    "Volume down": ("Lower the default output volume by 5%.", "volume-down"),
+    "Mute audio": ("Toggle mute on the default audio output.", "mute"),
+    "Mute microphone": ("Toggle mute on the default microphone.", "microphone"),
+    "Open browser": ("Open your default web browser.", "browser"),
+    "Open website...": ("Choose a website to open.", "browser"),
+    "Open application...": ("Choose an executable application.", "folder"),
+    "Open files": ("Open your home folder.", "folder"),
+    "Open terminal": ("Open your default terminal.", "terminal"),
+    "Lock screen": ("Lock your desktop session.", "lock"),
+    "Roll a die": ("Roll a six-sided die on the key.", "play"),
+    "Flip a coin": ("Display heads or tails on the key.", "record"),
+    "None": ("Remove the action from this key.", "folder"),
+    "Switch profile...": ("Switch to another saved layout.", "folder"),
+    "Action sequence...": ("Run a sequence of commands.", "terminal"),
+    "Custom command": ("Run an executable with arguments.", "terminal"),
+}
+
 
 def default_profile_path() -> Path:
     config_home = os.environ.get("XDG_CONFIG_HOME")
@@ -119,8 +144,27 @@ def apply_theme(root: tk.Tk, dark: bool) -> dict[str, str]:
               {"background": "#f3f5f4", "surface": "#ffffff", "foreground": "#222725",
                "muted": "#d8dfdc", "accent": "#176b61", "disabled": "#737b78"})
     style = ttk.Style(root)
-    style.theme_use("clam")
+    native_theme = next((name for name in ("gtk3", "gtk2", "gtk") if name in style.theme_names()), None)
+    if native_theme:
+        style.theme_use(native_theme)
+        native_background = style.lookup("TFrame", "background")
+        native_foreground = style.lookup("TLabel", "foreground")
+        try:
+            red, green, blue = root.winfo_rgb(native_background)
+            native_dark = (red * 299 + green * 587 + blue * 114) / 1000 < 32768
+        except tk.TclError:
+            native_dark = not dark
+        if native_background and native_foreground and native_dark == dark:
+            colors["background"] = native_background
+            colors["foreground"] = native_foreground
+            colors["surface"] = style.lookup("TButton", "background") or colors["surface"]
+    else:
+        style.theme_use("clam")
     root.configure(background=colors["background"])
+    root.option_add("*Menu.background", colors["surface"])
+    root.option_add("*Menu.foreground", colors["foreground"])
+    root.option_add("*Menu.activeBackground", colors["muted"])
+    root.option_add("*Menu.activeForeground", colors["foreground"])
     style.configure(".", background=colors["background"], foreground=colors["foreground"])
     style.configure("TFrame", background=colors["background"])
     style.configure("TLabel", background=colors["background"], foreground=colors["foreground"])
@@ -132,6 +176,15 @@ def apply_theme(root: tk.Tk, dark: bool) -> dict[str, str]:
     style.configure("TCheckbutton", background=colors["background"], foreground=colors["foreground"])
     style.map("TCheckbutton", background=[("active", colors["background"])])
     style.configure("TScale", background=colors["background"], troughcolor=colors["surface"])
+    style.configure("TNotebook", background=colors["background"], borderwidth=0)
+    style.configure("TNotebook.Tab", background=colors["background"], foreground=colors["foreground"], padding=(14, 8))
+    style.map("TNotebook.Tab", background=[("selected", colors["surface"]), ("active", colors["muted"])], foreground=[("selected", colors["foreground"])])
+    style.configure("TCombobox", fieldbackground=colors["surface"], foreground=colors["foreground"], background=colors["surface"], arrowcolor=colors["foreground"])
+    style.map("TCombobox", fieldbackground=[("readonly", colors["surface"])], foreground=[("readonly", colors["foreground"])])
+    root.option_add("*TCombobox*Listbox.background", colors["surface"])
+    root.option_add("*TCombobox*Listbox.foreground", colors["foreground"])
+    root.option_add("*TCombobox*Listbox.selectBackground", colors["muted"])
+    root.option_add("*TCombobox*Listbox.selectForeground", colors["foreground"])
     return colors
 
 
@@ -357,20 +410,42 @@ class ProfileEditor:
         self.action_dialog.title("Configure action")
         self.action_dialog.transient(root)
         self.action_dialog.protocol("WM_DELETE_WINDOW", self.action_dialog.withdraw)
-        action_panel = ttk.Frame(self.action_dialog, padding=16)
-        action_panel.grid(sticky="nsew")
-        action_panel.columnconfigure(0, weight=1)
-        action_panel.columnconfigure(1, weight=1)
-        ttk.Label(action_panel, text="Category and action").grid(row=0, column=0, columnspan=2, sticky="w")
-        category_menu = ttk.Combobox(action_panel, textvariable=self.action_category, values=list(ACTION_CATEGORIES), state="readonly", width=18)
-        category_menu.grid(row=7, column=0, sticky="ew", pady=(2, 4))
-        self.action_menu = ttk.Combobox(action_panel, textvariable=self.action, values=ACTION_CATEGORIES["Other"], state="readonly", width=20)
-        self.action_menu.grid(row=7, column=1, sticky="ew", padx=(6, 0), pady=(2, 4))
-        category_menu.bind("<<ComboboxSelected>>", self.category_selected)
-        self.action_menu.bind("<<ComboboxSelected>>", self.action_selected)
-        self.command_entry = ttk.Entry(action_panel, textvariable=self.command)
-        self.command_entry.grid(row=8, column=0, columnspan=2, sticky="ew", pady=(0, 10))
-        ttk.Button(action_panel, text="Done", command=self.action_dialog.withdraw).grid(row=9, column=1, sticky="e")
+        self.action_dialog.geometry("760x560")
+        self.action_dialog.minsize(620, 460)
+        self.action_dialog.columnconfigure(0, weight=1)
+        self.action_dialog.rowconfigure(1, weight=1)
+        action_header = ttk.Frame(self.action_dialog, padding=(20, 16, 20, 12))
+        action_header.grid(row=0, column=0, sticky="ew")
+        ttk.Label(action_header, text="Choose an action", font=("TkDefaultFont", 15, "bold")).pack(side="left")
+        ttk.Button(action_header, text="Done", command=self.action_dialog.withdraw).pack(side="right")
+        self.action_tabs = ttk.Notebook(self.action_dialog)
+        self.action_tabs.grid(row=1, column=0, sticky="nsew", padx=20)
+        self.action_tiles = {}
+        self.action_photos = {}
+        for category, actions in ACTION_CATEGORIES.items():
+            tab = ttk.Frame(self.action_tabs, padding=12)
+            self.action_tabs.add(tab, text=category)
+            tab.columnconfigure((0, 1), weight=1, uniform="action")
+            for index, name in enumerate(actions):
+                description, icon = ACTION_DETAILS[name]
+                with Image.open(Path(__file__).parent / "icons" / f"{icon}.png") as source:
+                    photo = ImageTk.PhotoImage(ImageOps.fit(source.convert("RGB"), (52, 52)))
+                self.action_photos[name] = photo
+                button = tk.Button(tab, image=photo, compound="left", anchor="w", justify="left",
+                                   text=f"{name.rstrip('.')}\n{description}", wraplength=230,
+                                   padx=12, pady=10, relief="flat", bd=0,
+                                   bg=self.colors["surface"], fg=self.colors["foreground"],
+                                   activebackground=self.colors["muted"], activeforeground=self.colors["foreground"],
+                                   highlightthickness=1, highlightbackground=self.colors["muted"],
+                                   command=lambda selected=name: self.choose_action(selected))
+                button.grid(row=index // 2, column=index % 2, sticky="nsew", padx=4, pady=4, ipady=4)
+                self.action_tiles[name] = button
+        action_footer = ttk.Frame(self.action_dialog, padding=(20, 12, 20, 16))
+        action_footer.grid(row=2, column=0, sticky="ew")
+        action_footer.columnconfigure(0, weight=1)
+        ttk.Label(action_footer, text="Custom command").grid(row=0, column=0, sticky="w")
+        self.command_entry = ttk.Entry(action_footer, textvariable=self.command)
+        self.command_entry.grid(row=1, column=0, sticky="ew", pady=(4, 0))
         ttk.Button(panel, text="Remove key", command=self.remove_key).grid(row=9, column=0, sticky="w")
         ttk.Separator(panel).grid(row=10, column=0, columnspan=2, sticky="ew", pady=12)
         ttk.Label(panel, text="Brightness").grid(row=11, column=0, sticky="w")
@@ -575,16 +650,32 @@ class ProfileEditor:
 
     def category_selected(self, event=None):
         choices = ACTION_CATEGORIES[self.action_category.get()]
-        self.action_menu.config(values=choices)
         self.action.set(choices[0])
         self.action_selected()
+
+    def update_action_selection(self):
+        for name, button in self.action_tiles.items():
+            button.config(highlightbackground=self.colors["accent"] if name == self.action.get() else self.colors["muted"])
+
+    def choose_action(self, name):
+        self.action.set(name)
+        self.action_selected()
+        if self.action.get() == name and name != "None" and not self.image.get():
+            self.image.set(str(Path(__file__).parent / "icons" / f"{ACTION_DETAILS[name][1]}.png"))
+        self.update_action_selection()
+        self.action_dialog.lift()
 
     def open_action_dialog(self):
         self.action_dialog.update_idletasks()
         self.root.update_idletasks()
-        left = self.root.winfo_rootx() + (self.root.winfo_width() - self.action_dialog.winfo_reqwidth()) // 2
-        top = self.root.winfo_rooty() + (self.root.winfo_height() - self.action_dialog.winfo_reqheight()) // 2
-        self.action_dialog.geometry(f"+{max(0, left)}+{max(0, top)}")
+        width = min(760, max(620, self.root.winfo_screenwidth() - 40))
+        height = min(560, max(460, self.root.winfo_screenheight() - 40))
+        left = self.root.winfo_rootx() + (self.root.winfo_width() - width) // 2
+        top = self.root.winfo_rooty() + (self.root.winfo_height() - height) // 2
+        categories = list(ACTION_CATEGORIES)
+        self.action_tabs.select(categories.index(self.action_category.get()))
+        self.update_action_selection()
+        self.action_dialog.geometry(f"{width}x{height}+{max(0, left)}+{max(0, top)}")
         self.action_dialog.deiconify()
         self.action_dialog.lift()
 
@@ -618,8 +709,8 @@ class ProfileEditor:
         self.action.set(feature_action or ("Switch profile..." if self.switch_target else "Action sequence..." if self.action_sequence else next((name for name, value in PRESET_ACTIONS.items() if value == command), "Custom command")))
         category = next(name for name, actions in ACTION_CATEGORIES.items() if self.action.get() in actions)
         self.action_category.set(category)
-        self.action_menu.config(values=ACTION_CATEGORIES[category])
         self.command_entry.config(state="normal" if self.action.get() == "Custom command" else "disabled")
+        self.update_action_selection()
         self.loading = was_loading
 
     def select_key(self, position):
