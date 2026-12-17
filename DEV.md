@@ -134,7 +134,28 @@ The user confirmed live brightness, profile switching, preset actions, and Clock
 
 ### More Feature Ideas
 
-- [x] Add the More Feature Ideas local helper engine in `features.py`: Pomodoro and countdown timers, stopwatches, world clocks, configured calendar/weather sources, local quotes, dice, choices, coins, bingo, scores, habits, snippets, opt-in clipboard history, bookmarks, slideshows, animation frames, palettes, and network reachability.
+`features.py` contains preliminary helpers for several ideas below. A helper alone is not a finished deck feature; the items remain open until usable and verified. Dice and coin actions are selectable in the action dialog and render results on the key, pending hardware verification.
+
+- [ ] Pomodoro timer with configurable focus and break durations and a key countdown.
+- [ ] Reusable countdown timers with an on-device countdown and desktop notification.
+- [ ] Stopwatch with start, pause and reset actions.
+- [ ] World-clock widget with selectable cities and time zones.
+- [ ] Next calendar event widget using an explicitly configured calendar source.
+- [ ] Weather and forecast widgets for a selected location and provider.
+- [ ] Daily affirmation or quote key with a customizable local collection.
+- [ ] Virtual dice roller with selectable dice sizes; six-sided key action implemented, pending hardware test.
+- [ ] Random-choice picker for configurable lists.
+- [ ] Coin-flip key displaying heads or tails; key action implemented, pending hardware test.
+- [ ] Customizable bingo card with buttons to mark and reset squares.
+- [ ] Scorekeeper with configurable teams, adjustments and reset confirmation.
+- [ ] Habit tracker with daily check-ins and an optional streak display.
+- [ ] Quick text snippets inserted into the focused application when supported.
+- [ ] Opt-in clipboard history picker with a clear-history action.
+- [ ] Open a random item from a user-maintained bookmark collection.
+- [ ] Image slideshow for idle keys with configurable interval.
+- [ ] Animated key icons with adjustable frame rate and device-write limits.
+- [ ] Color palette tool with saved swatches and copyable color codes.
+- [ ] Network reachability widget for a user-specified host with configurable polling.
 
 Stream-deck workflows commonly include production, gaming, creative work, communication, productivity and coding. The current action categories cover media, audio, applications and system controls; other integrations above need their own implementation and testing. See [Elgato's workflow and feature overview](https://www.elgato.com/us/en/p/stream-deck-mk2-black).
 
@@ -147,9 +168,4 @@ Stream-deck workflows commonly include production, gaming, creative work, commun
 - [Bitfocus Mirabox module request #1494](https://github.com/bitfocus/companion-module-requests/issues/1494)
 - [Related FIFINE D6 reverse-engineering notes](https://github.com/bitfocus/companion-surface-mirabox-stream-dock/issues/32)
 - Official platform software: [Windows](https://key123.vip/win), [macOS](https://key123.vip/mac)
-
-
-
-
-
 

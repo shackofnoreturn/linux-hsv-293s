@@ -8,12 +8,64 @@ from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 
-from PIL import Image
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
 
 import driver
 
 
 class DriverFeatureTests(unittest.TestCase):
+    def test_run_dispatches_feature_from_key_press(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            path = Path(temporary_directory) / "config.json"
+            path.write_text(json.dumps({"version": 1, "keys": {"1-1": {"feature": "dice"}}}), encoding="utf-8")
+            device = {"product": "M Box", "vendor_id": "6603", "product_id": "1014", "serial": None}
+            interface = {"hidraw": [{"path": "/dev/hidraw-test"}]}
+
+            def receive_key(fd, heartbeat, on_press, key_labels, on_tick):
+                on_press(driver.KeyEvent(0x0d, 1, 1, True))
+
+            with patch.object(driver.platform, "system", return_value="Linux"), \
+                 patch.object(driver, "discover_device", return_value=device), \
+                 patch.object(driver, "_find_vendor_interface", return_value=interface), \
+                 patch.object(driver.os, "open", return_value=42), \
+                 patch.object(driver.os, "close"), \
+                 patch.object(driver, "apply_profile", return_value=2), \
+                 patch.object(driver, "listen", side_effect=receive_key), \
+                 patch.object(driver, "perform_feature_action") as perform:
+                self.assertEqual(driver.main(["run", str(path)]), 0)
+            perform.assert_called_once_with(42, 1, 1, "dice")
+
+    def test_feature_actions_validate_and_restore_key(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "profile.json"
+            path.write_text(json.dumps({"version": 1, "keys": {"1-1": {"feature": "dice"}}}), encoding="utf-8")
+            profile = driver.load_profile(path)
+            self.assertEqual(profile["keys"]["1-1"]["feature"], "dice")
+            path.write_text(json.dumps({"version": 1, "keys": {"1-1": {"feature": "coin", "command": "echo hi"}}}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                driver.load_profile(path)
+            with patch.object(driver, "_write_all") as write:
+                driver.update_profile(42, path, profile, {"brightness": 100, "keys": {}})
+            self.assertEqual(write.call_args_list[0].args[1], driver.build_clear_report(driver.image_id_for_position(1, 1)))
+
+    @unittest.skipIf(Image is None, "Pillow is required")
+    def test_feature_result_is_a_key_sized_jpeg(self):
+        with Image.open(BytesIO(driver.render_feature_result("COIN", "heads"))) as image:
+            self.assertEqual(image.size, (112, 112))
+            self.assertEqual(image.format, "JPEG")
+
+    def test_feature_action_uploads_result_to_selected_key(self):
+        with patch.object(driver.features, "random_result", return_value="heads") as random_result, \
+             patch.object(driver, "render_feature_result", return_value=b"jpeg") as render, \
+             patch.object(driver, "set_key_image") as upload:
+            driver.perform_feature_action(42, 2, 2, "coin")
+        random_result.assert_called_once_with("coin")
+        render.assert_called_once_with("COIN", "heads")
+        upload.assert_called_once_with(42, b"jpeg", driver.image_id_for_position(2, 2), wake=False)
+
     def test_input_parser_decodes_known_keys_and_ignores_malformed_states(self):
         report = b"noise" + driver.ACK_PREFIX + bytes([0x0D, 0x01]) + driver.ACK_PREFIX + bytes([0xFF, 0x02])
 
@@ -22,6 +74,7 @@ class DriverFeatureTests(unittest.TestCase):
             [driver.KeyEvent(0x0D, 1, 1, True)],
         )
 
+    @unittest.skipIf(Image is None, "Pillow is required")
     def test_encode_key_image_normalizes_geometry_and_format(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             path = Path(temporary_directory) / "wide.png"
@@ -240,9 +293,4 @@ class DriverFeatureTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
-
-
-
-
 

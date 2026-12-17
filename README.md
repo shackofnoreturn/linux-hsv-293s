@@ -28,6 +28,8 @@ The three selectors beside the key grid configure side-display clock, date and m
 
 Custom commands run with your user account. Only use commands and profiles you trust.
 
+Select a key and choose **Configure action...** to browse action categories. Under **Fun**, choose **Roll a die** or **Flip a coin**; pressing that key displays the result on its screen.
+
 Diagnostics exports exclude serial numbers, profiles, commands, and input captures by default. The diagnostics dialog can explicitly include a previously saved input capture when sharing that raw device data is intended. Installation also registers the app for desktop-session autostart.
 
 ## Local feature helpers
@@ -41,9 +43,4 @@ python3 ~/.local/share/mbox-streamdeck/features.py random dice
 ```
 
 Inputs that can contain private data are explicit local files or opt-in commands; no public endpoint or clipboard capture is enabled by default.
-
-
-
-
-
 

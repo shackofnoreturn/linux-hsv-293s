@@ -20,6 +20,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
+import features
 from capture_input import discover_device
 
 VENDOR_ID = 0x6603
@@ -194,6 +195,7 @@ def load_profile(path: Path) -> dict[str, Any]:
         actions = entry.get("actions")
         label = entry.get("label", "")
         switch_profile = entry.get("switch_profile")
+        feature = entry.get("feature")
         if image is not None and not isinstance(image, str):
             raise ValueError(f"key image for {position} must be a path string")
         if not isinstance(label, str):
@@ -202,6 +204,8 @@ def load_profile(path: Path) -> dict[str, Any]:
             raise ValueError(f"invalid profile target for {position}")
         if switch_profile and command:
             raise ValueError(f"key {position} cannot have both a command and profile target")
+        if feature is not None and (feature not in ("dice", "coin") or command or actions or switch_profile):
+            raise ValueError(f"invalid or conflicting feature action for {position}")
         if actions is not None:
             if not isinstance(actions, list) or not actions or any(not isinstance(action, str) or not action.strip() for action in actions):
                 raise ValueError(f"key actions for {position} must be a non-empty list of strings")
@@ -225,6 +229,8 @@ def load_profile(path: Path) -> dict[str, Any]:
             normalized_keys[position]["actions"] = actions
         if switch_profile:
             normalized_keys[position]["switch_profile"] = switch_profile
+        if feature:
+            normalized_keys[position]["feature"] = feature
     widgets = profile.get("side_widgets", ["Off", "Off", "Off"])
     if not isinstance(widgets, list) or len(widgets) != 3 or any(widget not in ("Off", "Clock", "Date", "Memory", "CPU", "Audio") for widget in widgets):
         raise ValueError("side_widgets must contain three valid widget selections")
@@ -294,6 +300,28 @@ def render_side_widget(widget: str, now: datetime) -> bytes:
     output = BytesIO()
     image.save(output, format="JPEG", quality=90)
     return output.getvalue()
+
+
+def render_feature_result(label: str, value: str) -> bytes:
+    from PIL import Image, ImageDraw, ImageFont
+    image = Image.new("RGB", (KEY_IMAGE_WIDTH, KEY_IMAGE_HEIGHT), "#16232b")
+    draw = ImageDraw.Draw(image)
+    try:
+        font = ImageFont.truetype("DejaVuSans-Bold.ttf", 23)
+        small_font = ImageFont.truetype("DejaVuSans.ttf", 14)
+    except OSError:
+        font = small_font = ImageFont.load_default()
+    draw.text((56, 32), label, font=small_font, fill="#a8d8d1", anchor="mm")
+    draw.text((56, 68), value.upper(), font=font, fill="white", anchor="mm")
+    output = BytesIO()
+    image.transpose(Image.Transpose.ROTATE_90).save(output, format="JPEG", quality=90)
+    return output.getvalue()
+
+
+def perform_feature_action(fd: int, row: int, column: int, feature: str) -> None:
+    result = features.random_result(feature)
+    image = render_feature_result("DICE" if feature == "dice" else "COIN", result)
+    set_key_image(fd, image, image_id_for_position(row, column), wake=False)
 
 
 def update_side_widgets(fd: int, previous: list[str], current: list[str], now: datetime, refresh: bool = False) -> None:
@@ -370,7 +398,9 @@ def update_profile(fd: int, profile_path: Path, previous: dict[str, Any], curren
     for position in previous["keys"].keys() | current["keys"].keys():
         old_image = previous["keys"].get(position, {}).get("image")
         image = current["keys"].get(position, {}).get("image")
-        if image == old_image:
+        old_feature = previous["keys"].get(position, {}).get("feature")
+        feature = current["keys"].get(position, {}).get("feature")
+        if image == old_image and old_feature == feature:
             continue
         row, column = (int(value) for value in position.split("-"))
         image_id = image_id_for_position(row, column)
@@ -379,7 +409,7 @@ def update_profile(fd: int, profile_path: Path, previous: dict[str, Any], curren
             if not image_path.is_absolute():
                 image_path = profile_path.parent / image_path
             set_key_image(fd, encode_key_image(image_path), image_id, wake=False)
-        elif old_image:
+        elif old_image or old_feature:
             _write_all(fd, build_clear_report(image_id))
             _write_all(fd, _output_report(b"STP"))
 
@@ -453,7 +483,8 @@ def listen(
                     flush=True,
                 )
                 if event.pressed and on_press is not None:
-                    on_press(event)
+                    with write_lock:
+                        on_press(event)
     except KeyboardInterrupt:
         print("Stopping listener.", flush=True)
     finally:
@@ -602,7 +633,11 @@ def main(argv: list[str] | None = None) -> int:
                 position = f"{event.row}-{event.column}"
                 entry = profile["keys"].get(position, {})
                 try:
-                    _launch_profile_action(profile_path, position, entry)
+                    feature = entry.get("feature")
+                    if feature:
+                        perform_feature_action(fd, event.row, event.column, feature)
+                    else:
+                        _launch_profile_action(profile_path, position, entry)
                 except OSError as error:
                     print(f"Could not launch action for {position}: {error}", file=sys.stderr)
 
@@ -649,9 +684,4 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
-
-
-
-
 

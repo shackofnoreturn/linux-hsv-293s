@@ -41,6 +41,7 @@ ACTION_CATEGORIES = {
     "Audio": ["Volume up", "Volume down", "Mute audio", "Mute microphone"],
     "Applications": ["Open browser", "Open website...", "Open application...", "Open files", "Open terminal"],
     "System": ["Lock screen"],
+    "Fun": ["Roll a die", "Flip a coin"],
     "Other": ["None", "Switch profile...", "Action sequence...", "Custom command"],
 }
 PRESET_ACTIONS.update({
@@ -54,6 +55,8 @@ PRESET_ACTIONS.update({
     "Open application...": None,
     "Switch profile...": None,
     "Action sequence...": None,
+    "Roll a die": None,
+    "Flip a coin": None,
 })
 PRESET_ACTIONS["Open files"] = "xdg-open " + shlex.quote(str(Path.home()))
 
@@ -153,6 +156,8 @@ def save_profile(path: Path, profile: dict) -> None:
             keys[position]["actions"] = actions
         if entry.get("switch_profile"):
             keys[position]["switch_profile"] = entry["switch_profile"]
+        if entry.get("feature"):
+            keys[position]["feature"] = entry["feature"]
 
     for position, entry in keys.items():
         if not entry["image"]:
@@ -343,14 +348,29 @@ class ProfileEditor:
         ttk.Button(image_actions, text="Built-in", command=self.choose_builtin).pack(side="left", padx=6)
         ttk.Button(image_actions, text="Remove", command=self.remove_image).pack(side="left", padx=6)
         ttk.Label(panel, text="Action").grid(row=6, column=0, sticky="w")
-        category_menu = ttk.Combobox(panel, textvariable=self.action_category, values=list(ACTION_CATEGORIES), state="readonly", width=12)
+        action_summary = ttk.Frame(panel)
+        action_summary.grid(row=7, column=0, columnspan=2, sticky="ew", pady=(2, 10))
+        ttk.Label(action_summary, textvariable=self.action).pack(side="left")
+        ttk.Button(action_summary, text="Configure action...", command=self.open_action_dialog).pack(side="right")
+        self.action_dialog = tk.Toplevel(root)
+        self.action_dialog.withdraw()
+        self.action_dialog.title("Configure action")
+        self.action_dialog.transient(root)
+        self.action_dialog.protocol("WM_DELETE_WINDOW", self.action_dialog.withdraw)
+        action_panel = ttk.Frame(self.action_dialog, padding=16)
+        action_panel.grid(sticky="nsew")
+        action_panel.columnconfigure(0, weight=1)
+        action_panel.columnconfigure(1, weight=1)
+        ttk.Label(action_panel, text="Category and action").grid(row=0, column=0, columnspan=2, sticky="w")
+        category_menu = ttk.Combobox(action_panel, textvariable=self.action_category, values=list(ACTION_CATEGORIES), state="readonly", width=18)
         category_menu.grid(row=7, column=0, sticky="ew", pady=(2, 4))
-        self.action_menu = ttk.Combobox(panel, textvariable=self.action, values=ACTION_CATEGORIES["Other"], state="readonly", width=15)
+        self.action_menu = ttk.Combobox(action_panel, textvariable=self.action, values=ACTION_CATEGORIES["Other"], state="readonly", width=20)
         self.action_menu.grid(row=7, column=1, sticky="ew", padx=(6, 0), pady=(2, 4))
         category_menu.bind("<<ComboboxSelected>>", self.category_selected)
         self.action_menu.bind("<<ComboboxSelected>>", self.action_selected)
-        self.command_entry = ttk.Entry(panel, textvariable=self.command)
+        self.command_entry = ttk.Entry(action_panel, textvariable=self.command)
         self.command_entry.grid(row=8, column=0, columnspan=2, sticky="ew", pady=(0, 10))
+        ttk.Button(action_panel, text="Done", command=self.action_dialog.withdraw).grid(row=9, column=1, sticky="e")
         ttk.Button(panel, text="Remove key", command=self.remove_key).grid(row=9, column=0, sticky="w")
         ttk.Separator(panel).grid(row=10, column=0, columnspan=2, sticky="ew", pady=12)
         ttk.Label(panel, text="Brightness").grid(row=11, column=0, sticky="w")
@@ -485,6 +505,13 @@ class ProfileEditor:
         self.save(interactive=False)
 
     def action_selected(self, event=None):
+        if self.action.get() in ("Roll a die", "Flip a coin"):
+            self.switch_target = None
+            self.action_sequence = None
+            self.command_entry.config(state="disabled")
+            self.command.set("")
+            self.schedule_save()
+            return
         if self.action.get() == "Switch profile...":
             names = list(self.profile_menu.cget("values"))
             target = simpledialog.askstring("Switch profile", "Profile name (available: " + ", ".join(names) + "):", parent=self.root)
@@ -494,6 +521,7 @@ class ProfileEditor:
                     messagebox.showerror("Unknown profile", "Choose an existing profile name.", parent=self.root)
                 return
             self.switch_target = target
+            self.action_sequence = None
             self.command.set("")
             self.command_entry.config(state="disabled")
             self.schedule_save()
@@ -551,6 +579,15 @@ class ProfileEditor:
         self.action.set(choices[0])
         self.action_selected()
 
+    def open_action_dialog(self):
+        self.action_dialog.update_idletasks()
+        self.root.update_idletasks()
+        left = self.root.winfo_rootx() + (self.root.winfo_width() - self.action_dialog.winfo_reqwidth()) // 2
+        top = self.root.winfo_rooty() + (self.root.winfo_height() - self.action_dialog.winfo_reqheight()) // 2
+        self.action_dialog.geometry(f"+{max(0, left)}+{max(0, top)}")
+        self.action_dialog.deiconify()
+        self.action_dialog.lift()
+
     def remember_selection(self):
         entry = {"label": self.label.get(), "image": self.image.get() or None,
                  "command": self.command.get() or None}
@@ -559,6 +596,8 @@ class ProfileEditor:
         if self.action_sequence:
             entry["command"] = None
             entry["actions"] = self.action_sequence
+        if self.action.get() in ("Roll a die", "Flip a coin"):
+            entry["feature"] = "dice" if self.action.get() == "Roll a die" else "coin"
         if any(entry.values()):
             self.profile["keys"][self.position] = entry
         else:
@@ -575,7 +614,8 @@ class ProfileEditor:
         self.image.set(entry.get("image") or "")
         self.command.set(entry.get("command") or "")
         command = self.command.get()
-        self.action.set("Switch profile..." if self.switch_target else "Action sequence..." if self.action_sequence else next((name for name, value in PRESET_ACTIONS.items() if value == command), "Custom command"))
+        feature_action = {"dice": "Roll a die", "coin": "Flip a coin"}.get(entry.get("feature"))
+        self.action.set(feature_action or ("Switch profile..." if self.switch_target else "Action sequence..." if self.action_sequence else next((name for name, value in PRESET_ACTIONS.items() if value == command), "Custom command")))
         category = next(name for name, actions in ACTION_CATEGORIES.items() if self.action.get() in actions)
         self.action_category.set(category)
         self.action_menu.config(values=ACTION_CATEGORIES[category])
@@ -813,9 +853,4 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
-
-
-
-
 

@@ -20,7 +20,43 @@ import driver
 
 @unittest.skipIf(tk is None, "Tk and Pillow are required")
 class GraphicalEditorTests(unittest.TestCase):
+    def test_fun_action_can_be_configured_and_reloaded(self):
+        try:
+            root = tk.Tk()
+        except tk.TclError as error:
+            self.skipTest(f"No graphical session: {error}")
+        root.update()
+        self.addCleanup(root.destroy)
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            path = Path(temporary_directory) / "config.json"
+            editor = gui.ProfileEditor(root, path, gui._default_profile())
+            editor.open_action_dialog()
+            root.update()
+            self.assertEqual(editor.action_dialog.state(), "normal")
+            editor.action_category.set("Fun")
+            editor.category_selected()
+            self.assertEqual(editor.action.get(), "Roll a die")
+            self.assertTrue(editor.save())
+            self.assertEqual(driver.load_profile(path)["keys"]["1-1"]["feature"], "dice")
+            editor.select_key("1-2")
+            editor.select_key("1-1")
+            self.assertEqual(editor.action.get(), "Roll a die")
+
+    def test_fun_action_survives_profile_export(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            source = root / "source.json"
+            profile = {"version": 1, "brightness": 100, "keys": {"1-1": {"label": "Coin", "feature": "coin"}}}
+            gui.save_profile(source, profile)
+            archive = root / "profile.zip"
+            gui.export_profile(archive, source)
+            imported = gui.import_profile(archive, root / "imported" / "profile.json")
+            self.assertEqual(imported["keys"]["1-1"]["feature"], "coin")
+
     def test_deck_key_switches_to_named_profile(self):
+        patcher = patch.object(gui.messagebox, "showerror", side_effect=lambda title, message, **kwargs: self.fail(f"{title}: {message}"))
+        patcher.start()
+        self.addCleanup(patcher.stop)
         try:
             root = tk.Tk()
         except tk.TclError as error:
@@ -239,7 +275,7 @@ class GraphicalEditorTests(unittest.TestCase):
             root.update()
             editor.choose_builtin()
             root.update()
-            dialog = next(child for child in root.winfo_children() if isinstance(child, tk.Toplevel))
+            dialog = next(child for child in root.winfo_children() if isinstance(child, tk.Toplevel) and child.title() == "Choose an icon")
             self.assertLessEqual(abs((dialog.winfo_x() + dialog.winfo_width() / 2) - (root.winfo_rootx() + root.winfo_width() / 2)), 5)
             self.assertLessEqual(abs((dialog.winfo_y() + dialog.winfo_height() / 2) - (root.winfo_rooty() + root.winfo_height() / 2)), 5)
 
@@ -351,9 +387,4 @@ class GraphicalEditorTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
-
-
-
-
 

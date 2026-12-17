@@ -22,7 +22,7 @@ class InstallerTests(unittest.TestCase):
             root = Path(temporary_directory)
             source = root / "source"
             source.mkdir()
-            for name in ("install.sh", "gui.py", "driver.py", "configure.py", "capture_input.py", "70-mbox-streamdeck.rules"):
+            for name in ("install.sh", "gui.py", "driver.py", "configure.py", "capture_input.py", "features.py", "70-mbox-streamdeck.rules"):
                 shutil.copy2(project / name, source / name)
             (source / "config.json").write_text('{"old": true}', encoding="utf-8")
             (source / "icons").mkdir()
@@ -44,6 +44,7 @@ class InstallerTests(unittest.TestCase):
             env.pop("XDG_CONFIG_HOME", None)
             subprocess.run(["bash", str(source / "install.sh"), "--no-launch"], env=env, check=True, capture_output=True, text=True)
             config = home / ".config/mbox-streamdeck/config.json"
+            self.assertTrue((home / ".local/share/mbox-streamdeck/features.py").is_file())
             self.assertEqual(config.read_text(encoding="utf-8"), '{"old": true}')
             self.assertEqual((config.parent / "icons/key.png").read_bytes(), b"icon")
             desktop = (home / ".local/share/applications/mbox-streamdeck.desktop").read_text(encoding="utf-8")
