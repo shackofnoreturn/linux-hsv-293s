@@ -356,6 +356,8 @@ class ProfileEditor:
         self.profile_menu.pack(side="left", padx=(24, 6))
         self.profile_menu.bind("<<ComboboxSelected>>", self.switch_profile)
         ttk.Button(header, text="New profile", command=self.new_profile).pack(side="left")
+        self.delete_profile_button = ttk.Button(header, text="Delete profile", command=self.delete_profile)
+        self.delete_profile_button.pack(side="left", padx=(6, 0))
         ttk.Button(header, text="Import", command=self.import_profile).pack(side="left", padx=(6, 0))
         ttk.Button(header, text="Export", command=self.export_profile).pack(side="left", padx=(6, 0))
         ttk.Button(header, text="Diagnostics", command=self.export_diagnostics).pack(side="left", padx=(6, 0))
@@ -522,6 +524,26 @@ class ProfileEditor:
         names = {"Default"}
         names.update(path.stem.removeprefix("profile-") for path in self.active_path.parent.glob("profile-*.json"))
         self.profile_menu.config(values=sorted(names))
+        self.delete_profile_button.config(state="disabled" if self.current_profile_name == "Default" else "normal")
+
+    def delete_profile(self):
+        name = self.current_profile_name
+        if name == "Default":
+            return
+        if not messagebox.askyesno(
+            "Delete profile",
+            f"Delete profile '{name}' and switch to Default? Keys that switch to this profile will no longer work.",
+            parent=self.root,
+        ):
+            return
+        self.profile_name.set("Default")
+        if not self.switch_profile():
+            return
+        try:
+            self.profile_file(name).unlink()
+        except OSError as error:
+            messagebox.showerror("Could not delete profile", str(error), parent=self.root)
+        self.refresh_profiles()
 
     def new_profile(self):
         name = simpledialog.askstring("New profile", "Profile name:", parent=self.root)
@@ -550,14 +572,14 @@ class ProfileEditor:
         name = self.profile_name.get()
         self.profile_name.set(self.current_profile_name)
         if not self.save():
-            return
+            return False
         self.profile_name.set(name)
         try:
             profile = _read_profile(self.profile_file(name)) if self.profile_file(name).exists() else _default_profile()
         except ValueError as error:
             self.profile_name.set(self.current_profile_name)
             messagebox.showerror("Could not load profile", str(error), parent=self.root)
-            return
+            return False
         self.current_profile_name = name
         self.profile = profile
         self.loading = True
@@ -566,7 +588,9 @@ class ProfileEditor:
             variable.set(value)
         self.load_selection()
         self.loading = False
-        self.save()
+        saved = self.save()
+        self.refresh_profiles()
+        return saved
 
     def schedule_save(self, *args):
         if self.loading:

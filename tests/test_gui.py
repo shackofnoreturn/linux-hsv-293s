@@ -20,6 +20,55 @@ import driver
 
 @unittest.skipIf(tk is None, "Tk and Pillow are required")
 class GraphicalEditorTests(unittest.TestCase):
+    def test_delete_profile_retains_file_if_switch_fails(self):
+        from unittest.mock import Mock
+        editor = gui.ProfileEditor.__new__(gui.ProfileEditor)
+        editor.current_profile_name = "Work"
+        editor.profile_name = Mock()
+        editor.root = Mock()
+        editor.switch_profile = Mock(return_value=False)
+        editor.profile_file = Mock()
+        with patch.object(gui.messagebox, "askyesno", return_value=True):
+            editor.delete_profile()
+        editor.profile_file.assert_not_called()
+
+    def test_delete_profile_switches_to_default_and_preserves_images(self):
+        try:
+            root = tk.Tk()
+        except tk.TclError as error:
+            self.skipTest(f"No graphical session: {error}")
+        root.withdraw()
+        self.addCleanup(root.destroy)
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            path = Path(temporary_directory) / "config.json"
+            image = path.parent / "picture.png"
+            Image.new("RGB", (12, 12), "red").save(image)
+            editor = gui.ProfileEditor(root, path, gui._default_profile())
+            self.assertEqual(str(editor.delete_profile_button.cget("state")), "disabled")
+            editor.label.set("Default key")
+            with patch.object(gui.simpledialog, "askstring", return_value="Work"):
+                editor.new_profile()
+            editor.image.set(str(image))
+            self.assertTrue(editor.save())
+            saved_image = path.parent / driver.load_profile(path)["keys"]["1-1"]["image"]
+            profile_path = editor.profile_file("Work")
+            with patch.object(gui.messagebox, "askyesno", return_value=False):
+                editor.delete_profile()
+            self.assertTrue(profile_path.exists())
+            self.assertEqual(editor.current_profile_name, "Work")
+            with patch.object(gui.messagebox, "askyesno", return_value=True):
+                editor.delete_profile()
+            self.assertFalse(profile_path.exists())
+            self.assertTrue(saved_image.exists())
+            self.assertEqual(editor.current_profile_name, "Default")
+            self.assertEqual(driver.load_profile(path)["keys"]["1-1"]["label"], "Default key")
+            self.assertEqual((path.parent / "active-profile").read_text().strip(), "Default")
+            self.assertNotIn("Work", editor.profile_menu.cget("values"))
+            self.assertEqual(str(editor.delete_profile_button.cget("state")), "disabled")
+            with patch.object(gui.messagebox, "askyesno") as confirm:
+                editor.delete_profile()
+            confirm.assert_not_called()
+
     def test_theme_styles_tabs_and_dropdowns_in_both_modes(self):
         try:
             root = tk.Tk()
