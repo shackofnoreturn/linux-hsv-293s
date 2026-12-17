@@ -93,6 +93,23 @@ ACTION_DETAILS = {
 }
 
 
+def starter_profile() -> dict:
+    profile = _default_profile()
+    layout = {
+        "1-1": "Previous track", "1-2": "Play / pause", "1-3": "Next track",
+        "2-1": "Volume down", "2-2": "Mute audio", "2-3": "Volume up",
+        "3-1": "Mute microphone", "3-2": "Open browser", "3-3": "Open files",
+    }
+    for position, action in layout.items():
+        icon = ACTION_DETAILS[action][1]
+        profile["keys"][position] = {
+            "label": action,
+            "image": str(Path(__file__).parent / "icons" / f"{icon}.png"),
+            "command": PRESET_ACTIONS[action],
+        }
+    return profile
+
+
 def default_profile_path() -> Path:
     config_home = os.environ.get("XDG_CONFIG_HOME")
     base = Path(config_home).expanduser() if config_home and Path(config_home).is_absolute() else Path.home() / ".config"
@@ -361,7 +378,6 @@ class ProfileEditor:
         ttk.Button(header, text="Import", command=self.import_profile).pack(side="left", padx=(6, 0))
         ttk.Button(header, text="Export", command=self.export_profile).pack(side="left", padx=(6, 0))
         ttk.Button(header, text="Diagnostics", command=self.export_diagnostics).pack(side="left", padx=(6, 0))
-        self.refresh_profiles()
 
         content = ttk.Frame(root, padding=(20, 0, 20, 12))
         content.grid(row=1, column=0, sticky="nsew")
@@ -457,6 +473,9 @@ class ProfileEditor:
              troughcolor=self.colors["surface"]).grid(row=12, column=0, sticky="ew")
         ttk.Label(panel, textvariable=self.brightness, width=4).grid(row=12, column=1)
         ttk.Checkbutton(panel, text="Clear screens before starting", variable=self.initialize).grid(row=13, column=0, columnspan=2, sticky="w", pady=(12, 0))
+        self.starter_button = ttk.Button(panel, text="Load starter layout", command=self.load_starter_layout)
+        self.starter_button.grid(row=14, column=0, columnspan=2, sticky="w", pady=(12, 0))
+        self.refresh_profiles()
 
         footer = ttk.Frame(root, padding=(20, 0, 20, 16))
         footer.grid(row=2, column=0, sticky="ew")
@@ -525,6 +544,16 @@ class ProfileEditor:
         names.update(path.stem.removeprefix("profile-") for path in self.active_path.parent.glob("profile-*.json"))
         self.profile_menu.config(values=sorted(names))
         self.delete_profile_button.config(state="disabled" if self.current_profile_name == "Default" else "normal")
+        self.starter_button.config(state="normal" if self.current_profile_name == "Default" else "disabled")
+
+    def load_starter_layout(self):
+        if self.current_profile_name != "Default":
+            return
+        if not messagebox.askyesno("Load starter layout", "Replace the keys in the Default profile with the starter layout?", parent=self.root):
+            return
+        self.profile["keys"] = starter_profile()["keys"]
+        self.load_selection()
+        self.save()
 
     def delete_profile(self):
         name = self.current_profile_name
@@ -771,6 +800,11 @@ class ProfileEditor:
         dialog.title("Choose an icon")
         dialog.transient(self.root)
         dialog.configure(bg=self.colors["background"])
+        dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
+        dialog.bind("<Escape>", lambda event: dialog.destroy())
+        footer = ttk.Frame(dialog, padding=(16, 0, 16, 16))
+        footer.pack(side="bottom", fill="x")
+        ttk.Button(footer, text="Cancel", command=dialog.destroy).pack(side="right")
         tabs = ttk.Notebook(dialog)
         tabs.pack(fill="both", expand=True, padx=16, pady=16)
         dialog.photos = []
@@ -791,12 +825,13 @@ class ProfileEditor:
                     self.refresh_grid()
                     dialog.destroy()
                 ttk.Button(frame, image=photo, text=name.replace("-", " ").title(), compound="top", command=select_icon).grid(row=index // 4, column=index % 4, padx=4, pady=4)
-            dialog.update_idletasks()
-            self.root.update_idletasks()
-            left = self.root.winfo_rootx() + (self.root.winfo_width() - dialog.winfo_reqwidth()) // 2
-            top = self.root.winfo_rooty() + (self.root.winfo_height() - dialog.winfo_reqheight()) // 2
-            dialog.geometry(f"+{max(0, left)}+{max(0, top)}")
-            dialog.deiconify()
+        dialog.update_idletasks()
+        self.root.update_idletasks()
+        left = self.root.winfo_rootx() + (self.root.winfo_width() - dialog.winfo_reqwidth()) // 2
+        top = self.root.winfo_rooty() + (self.root.winfo_height() - dialog.winfo_reqheight()) // 2
+        dialog.geometry(f"+{max(0, left)}+{max(0, top)}")
+        dialog.deiconify()
+        dialog.focus_set()
 
     def choose_image(self, initial_dir=None):
         path = filedialog.askopenfilename(parent=self.root, title="Choose key image",
@@ -955,7 +990,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     path = args.config.expanduser().resolve()
     try:
-        profile = _read_profile(path) if path.exists() else _default_profile()
+        profile = _read_profile(path) if path.exists() else starter_profile()
         root = tk.Tk()
     except (ValueError, tk.TclError) as error:
         print(f"Could not open graphical editor: {error}", file=sys.stderr)

@@ -20,6 +20,73 @@ import driver
 
 @unittest.skipIf(tk is None, "Tk and Pillow are required")
 class GraphicalEditorTests(unittest.TestCase):
+    def test_new_install_uses_starter_but_existing_blank_profile_is_preserved(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            path = Path(temporary_directory) / "config.json"
+            with patch.object(gui.tk, "Tk"), patch.object(gui, "ProfileEditor") as editor:
+                self.assertEqual(gui.main(["--config", str(path)]), 0)
+            profile = editor.call_args.args[2]
+            self.assertEqual(profile["keys"]["1-2"]["command"], gui.PRESET_ACTIONS["Play / pause"])
+            self.assertEqual(profile["keys"]["2-2"]["command"], gui.PRESET_ACTIONS["Mute audio"])
+            for entry in profile["keys"].values():
+                self.assertTrue(Path(entry["image"]).is_file())
+            path.write_text(json.dumps({"version": 1, "brightness": 40, "keys": {}}), encoding="utf-8")
+            with patch.object(gui.tk, "Tk"), patch.object(gui, "ProfileEditor") as editor:
+                self.assertEqual(gui.main(["--config", str(path)]), 0)
+            self.assertEqual(editor.call_args.args[2]["keys"], {})
+            self.assertEqual(editor.call_args.args[2]["brightness"], 40)
+
+    def test_starter_layout_requires_confirmation_and_preserves_settings(self):
+        try:
+            root = tk.Tk()
+        except tk.TclError as error:
+            self.skipTest(f"No graphical session: {error}")
+        root.withdraw()
+        self.addCleanup(root.destroy)
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            path = Path(temporary_directory) / "config.json"
+            editor = gui.ProfileEditor(root, path, gui._default_profile())
+            editor.label.set("Existing key")
+            editor.brightness.set(35)
+            editor.side_widgets[0].set("Clock")
+            with patch.object(gui.messagebox, "askyesno", return_value=False):
+                editor.load_starter_layout()
+            self.assertEqual(editor.label.get(), "Existing key")
+            with patch.object(gui.messagebox, "askyesno", return_value=True):
+                editor.load_starter_layout()
+            saved = driver.load_profile(path)
+            self.assertEqual(saved["keys"]["1-2"]["command"], gui.PRESET_ACTIONS["Play / pause"])
+            self.assertEqual(saved["brightness"], 35)
+            self.assertEqual(saved["side_widgets"][0], "Clock")
+
+    def test_builtin_picker_cancel_preserves_selection(self):
+        try:
+            root = tk.Tk()
+        except tk.TclError as error:
+            self.skipTest(f"No graphical session: {error}")
+        root.update()
+        self.addCleanup(root.destroy)
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            editor = gui.ProfileEditor(root, Path(temporary_directory) / "config.json", gui._default_profile())
+            editor.image.set("existing.png")
+            editor.choose_builtin()
+            root.update()
+            dialog = next(child for child in root.winfo_children() if isinstance(child, tk.Toplevel) and child.title() == "Choose an icon")
+            footer = next(child for child in dialog.winfo_children() if isinstance(child, gui.ttk.Frame))
+            cancel = next(child for child in footer.winfo_children() if isinstance(child, gui.ttk.Button) and child.cget("text") == "Cancel")
+            cancel.invoke()
+            self.assertFalse(dialog.winfo_exists())
+            self.assertEqual(editor.image.get(), "existing.png")
+            editor.choose_builtin()
+            root.update()
+            dialog = next(child for child in root.winfo_children() if isinstance(child, tk.Toplevel) and child.title() == "Choose an icon")
+            dialog.focus_force()
+            root.update()
+            dialog.event_generate("<Escape>")
+            root.update()
+            self.assertFalse(dialog.winfo_exists())
+            self.assertEqual(editor.image.get(), "existing.png")
+
     def test_delete_profile_retains_file_if_switch_fails(self):
         from unittest.mock import Mock
         editor = gui.ProfileEditor.__new__(gui.ProfileEditor)
