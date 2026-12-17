@@ -106,25 +106,33 @@ def image_id_for_position(row: int, column: int) -> int:
         raise ValueError("row must be 1..3 and column must be 1..5") from error
 
 
-def encode_key_image(image_path: Path) -> bytes:
+def encode_key_image(image_path: Path | None, label: str = "", font_size: str = "Medium") -> bytes:
     """Crop/fit an image to the 293V3 reference geometry and encode JPEG."""
     try:
-        from PIL import Image, ImageOps
+        from PIL import Image, ImageDraw, ImageOps
     except ImportError as error:
         raise RuntimeError(
             "Image support requires Pillow. Install project dependencies with: "
             "python -m pip install -r requirements.txt"
         ) from error
 
-    with Image.open(image_path) as source:
-        image = ImageOps.fit(
-            source.convert("RGB"),
-            (KEY_IMAGE_WIDTH, KEY_IMAGE_HEIGHT),
-            method=Image.Resampling.LANCZOS,
-        )
-        image = image.transpose(Image.Transpose.ROTATE_90)
-        output = BytesIO()
-        image.save(output, format="JPEG", quality=90, optimize=True)
+    if image_path is None:
+        image = Image.new("RGB", (KEY_IMAGE_WIDTH, KEY_IMAGE_HEIGHT), "#16232b")
+    else:
+        with Image.open(image_path) as source:
+            image = ImageOps.fit(source.convert("RGB"), (KEY_IMAGE_WIDTH, KEY_IMAGE_HEIGHT), method=Image.Resampling.LANCZOS)
+    if label and label.strip():
+        draw = ImageDraw.Draw(image)
+        size = {"Small": 12, "Medium": 17, "Big": 22}[font_size]
+        text = " ".join(label.split())
+        font = fitted_font(draw, text, size, KEY_IMAGE_WIDTH - 8, 24)
+        while text and draw.textbbox((0, 0), text, font=font)[2] > KEY_IMAGE_WIDTH - 8:
+            text = text[:-1]
+        draw.rectangle((0, 84, KEY_IMAGE_WIDTH, KEY_IMAGE_HEIGHT), fill="#101619")
+        draw.text((56, 98), text, font=font, fill="white", anchor="mm")
+    image = image.transpose(Image.Transpose.ROTATE_90)
+    output = BytesIO()
+    image.save(output, format="JPEG", quality=90, optimize=True)
     encoded = output.getvalue()
     if not encoded:
         raise ValueError("Image conversion produced an empty JPEG")
@@ -234,7 +242,10 @@ def load_profile(path: Path) -> dict[str, Any]:
     widgets = profile.get("side_widgets", ["Off", "Off", "Off"])
     if not isinstance(widgets, list) or len(widgets) != 3 or any(widget not in ("Off", "Clock", "Date", "Memory", "CPU", "Audio") for widget in widgets):
         raise ValueError("side_widgets must contain three valid widget selections")
-    return {"version": 1, "brightness": brightness, "keys": normalized_keys, "side_widgets": widgets}
+    font_size = profile.get("font_size", "Medium")
+    if font_size not in ("Small", "Medium", "Big"):
+        raise ValueError("font_size must be Small, Medium or Big")
+    return {"version": 1, "brightness": brightness, "keys": normalized_keys, "side_widgets": widgets, "font_size": font_size}
 
 
 def memory_usage() -> str:
@@ -282,19 +293,32 @@ def audio_status() -> str:
     return f"{mute} {playback}"
 
 
-def render_side_widget(widget: str, now: datetime) -> bytes:
-    from PIL import Image, ImageDraw, ImageFont
+def fitted_font(draw, text: str, size: int, width: int, height: int):
+    from PIL import ImageFont
+    for candidate in range(size, 7, -1):
+        try:
+            font = ImageFont.truetype("DejaVuSans-Bold.ttf", candidate)
+        except OSError:
+            try:
+                font = ImageFont.load_default(size=candidate)
+            except TypeError:
+                return ImageFont.load_default()
+        bounds = draw.textbbox((0, 0), text, font=font)
+        if bounds[2] - bounds[0] <= width and bounds[3] - bounds[1] <= height:
+            return font
+    return font
+
+
+def render_side_widget(widget: str, now: datetime, font_size: str = "Medium") -> bytes:
+    from PIL import Image, ImageDraw
     image = Image.new("RGB", (80, 80), "#16232b")
     draw = ImageDraw.Draw(image)
-    try:
-        font = ImageFont.truetype("DejaVuSans-Bold.ttf", 16)
-    except OSError:
-        font = ImageFont.load_default()
     values = {"Memory": memory_usage, "CPU": cpu_status, "Audio": audio_status}
     if widget in values:
         value = values[widget]()
     else:
         value = now.strftime("%H:%M" if widget == "Clock" else "%d %b")
+    font = fitted_font(draw, value, {"Small": 16, "Medium": 24, "Big": 32}[font_size], 74, 64)
     draw.text((40, 40), value, font=font, fill="white", anchor="mm")
     image = image.transpose(Image.Transpose.ROTATE_90)
     output = BytesIO()
@@ -302,15 +326,12 @@ def render_side_widget(widget: str, now: datetime) -> bytes:
     return output.getvalue()
 
 
-def render_feature_result(label: str, value: str) -> bytes:
-    from PIL import Image, ImageDraw, ImageFont
+def render_feature_result(label: str, value: str, font_size: str = "Medium") -> bytes:
+    from PIL import Image, ImageDraw
     image = Image.new("RGB", (KEY_IMAGE_WIDTH, KEY_IMAGE_HEIGHT), "#16232b")
     draw = ImageDraw.Draw(image)
-    try:
-        font = ImageFont.truetype("DejaVuSans-Bold.ttf", 23)
-        small_font = ImageFont.truetype("DejaVuSans.ttf", 14)
-    except OSError:
-        font = small_font = ImageFont.load_default()
+    font = fitted_font(draw, value.upper(), {"Small": 23, "Medium": 32, "Big": 42}[font_size], 106, 50)
+    small_font = fitted_font(draw, label, {"Small": 14, "Medium": 18, "Big": 22}[font_size], 106, 25)
     draw.text((56, 32), label, font=small_font, fill="#a8d8d1", anchor="mm")
     draw.text((56, 68), value.upper(), font=font, fill="white", anchor="mm")
     output = BytesIO()
@@ -318,19 +339,19 @@ def render_feature_result(label: str, value: str) -> bytes:
     return output.getvalue()
 
 
-def perform_feature_action(fd: int, row: int, column: int, feature: str) -> None:
+def perform_feature_action(fd: int, row: int, column: int, feature: str, font_size: str = "Medium") -> None:
     result = features.random_result(feature)
-    image = render_feature_result("DICE" if feature == "dice" else "COIN", result)
+    image = render_feature_result("DICE" if feature == "dice" else "COIN", result, font_size)
     set_key_image(fd, image, image_id_for_position(row, column), wake=False)
 
 
-def update_side_widgets(fd: int, previous: list[str], current: list[str], now: datetime, refresh: bool = False) -> None:
+def update_side_widgets(fd: int, previous: list[str], current: list[str], now: datetime, refresh: bool = False, font_size: str = "Medium") -> None:
     for index, widget in enumerate(current):
         if not refresh and widget == previous[index]:
             continue
         image_id = 16 + index
         if widget != "Off":
-            set_key_image(fd, render_side_widget(widget, now), image_id, wake=False)
+            set_key_image(fd, render_side_widget(widget, now, font_size), image_id, wake=False)
         elif previous[index] != "Off":
             _write_all(fd, build_clear_report(image_id))
             _write_all(fd, _output_report(b"STP"))
@@ -379,13 +400,13 @@ def apply_profile(fd: int, profile_path: Path, profile: dict[str, Any], *, initi
         report_count += 1
 
     for position, entry in profile["keys"].items():
-        if not entry["image"]:
+        if not entry["image"] and not entry["label"]:
             continue
         row, column = (int(value) for value in position.split("-", 1))
-        image_path = Path(entry["image"]).expanduser()
-        if not image_path.is_absolute():
+        image_path = Path(entry["image"]).expanduser() if entry["image"] else None
+        if image_path is not None and not image_path.is_absolute():
             image_path = profile_path.parent / image_path
-        image_data = encode_key_image(image_path)
+        image_data = encode_key_image(image_path, entry["label"], profile.get("font_size", "Medium"))
         report_count += set_key_image(
             fd, image_data, image_id_for_position(row, column), wake=False
         )
@@ -400,16 +421,18 @@ def update_profile(fd: int, profile_path: Path, previous: dict[str, Any], curren
         image = current["keys"].get(position, {}).get("image")
         old_feature = previous["keys"].get(position, {}).get("feature")
         feature = current["keys"].get(position, {}).get("feature")
-        if image == old_image and old_feature == feature:
+        old_label = previous["keys"].get(position, {}).get("label", "")
+        label = current["keys"].get(position, {}).get("label", "")
+        if image == old_image and old_feature == feature and old_label == label and previous.get("font_size", "Medium") == current.get("font_size", "Medium"):
             continue
         row, column = (int(value) for value in position.split("-"))
         image_id = image_id_for_position(row, column)
-        if image:
-            image_path = Path(image).expanduser()
-            if not image_path.is_absolute():
+        if image or label:
+            image_path = Path(image).expanduser() if image else None
+            if image_path is not None and not image_path.is_absolute():
                 image_path = profile_path.parent / image_path
-            set_key_image(fd, encode_key_image(image_path), image_id, wake=False)
-        elif old_image or old_feature:
+            set_key_image(fd, encode_key_image(image_path, label, current.get("font_size", "Medium")), image_id, wake=False)
+        elif old_image or old_feature or old_label:
             _write_all(fd, build_clear_report(image_id))
             _write_all(fd, _output_report(b"STP"))
 
@@ -624,7 +647,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             side_widgets = profile.get("side_widgets", ["Off"] * 3)
             last_widget_minute = datetime.now().strftime("%Y%m%d%H%M")
-            update_side_widgets(fd, ["Off"] * 3, side_widgets, datetime.now())
+            update_side_widgets(fd, ["Off"] * 3, side_widgets, datetime.now(), font_size=profile.get("font_size", "Medium"))
             print(f"Applied profile ({report_count} output reports). Listening for keys.")
 
             def on_press(event: KeyEvent) -> None:
@@ -635,7 +658,7 @@ def main(argv: list[str] | None = None) -> int:
                 try:
                     feature = entry.get("feature")
                     if feature:
-                        perform_feature_action(fd, event.row, event.column, feature)
+                        perform_feature_action(fd, event.row, event.column, feature, profile.get("font_size", "Medium"))
                     else:
                         _launch_profile_action(profile_path, position, entry)
                 except OSError as error:
@@ -654,7 +677,8 @@ def main(argv: list[str] | None = None) -> int:
                     if modified != last_modified:
                         updated = load_profile(profile_path)
                         update_profile(fd, profile_path, profile, updated)
-                        update_side_widgets(fd, profile.get("side_widgets", ["Off"] * 3), updated["side_widgets"], now)
+                        update_side_widgets(fd, profile.get("side_widgets", ["Off"] * 3), updated["side_widgets"], now,
+                                            refresh=profile.get("font_size", "Medium") != updated["font_size"], font_size=updated["font_size"])
                         profile.clear()
                         profile.update(updated)
                         key_labels.clear()
@@ -663,7 +687,7 @@ def main(argv: list[str] | None = None) -> int:
                     minute = now.strftime("%Y%m%d%H%M")
                     if minute != last_widget_minute:
                         widgets = profile.get("side_widgets", ["Off"] * 3)
-                        update_side_widgets(fd, widgets, widgets, now, refresh=True)
+                        update_side_widgets(fd, widgets, widgets, now, refresh=True, font_size=profile.get("font_size", "Medium"))
                         last_widget_minute = minute
                 except (OSError, RuntimeError, ValueError) as error:
                     if isinstance(error, OSError) and error.errno in (errno.ENODEV, errno.EIO, errno.ENXIO):

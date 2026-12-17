@@ -17,6 +17,58 @@ import driver
 
 
 class DriverFeatureTests(unittest.TestCase):
+    def test_initial_profile_upload_renders_key_label_at_selected_size(self):
+        profile = {"brightness": 75, "font_size": "Big", "keys": {"1-1": {"image": "icon.png", "label": "Play"}}}
+        with patch.object(driver, "_write_all"), patch.object(driver, "encode_key_image", return_value=b"jpeg") as encode, patch.object(driver, "set_key_image", return_value=3) as upload:
+            driver.apply_profile(42, Path("/profile/config.json"), profile, initialize=False)
+        encode.assert_called_once_with(Path("/profile/icon.png"), "Play", "Big")
+        upload.assert_called_once_with(42, b"jpeg", driver.image_id_for_position(1, 1), wake=False)
+
+    def test_font_size_defaults_and_rejects_invalid_values(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "profile.json"
+            path.write_text(json.dumps({"version": 1}), encoding="utf-8")
+            self.assertEqual(driver.load_profile(path)["font_size"], "Medium")
+            for value in ("Small", "Medium", "Big"):
+                path.write_text(json.dumps({"version": 1, "font_size": value}), encoding="utf-8")
+                self.assertEqual(driver.load_profile(path)["font_size"], value)
+            path.write_text(json.dumps({"version": 1, "font_size": "Huge"}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                driver.load_profile(path)
+
+    def test_font_size_and_label_edits_redraw_only_affected_keys(self):
+        old = {"brightness": 100, "font_size": "Small", "keys": {"1-1": {"image": "icon.png", "label": "Play"}}}
+        new = {"brightness": 100, "font_size": "Big", "keys": {"1-1": {"image": "icon.png", "label": "Play"}}}
+        with patch.object(driver, "encode_key_image", return_value=b"jpeg") as encode, patch.object(driver, "set_key_image") as upload:
+            driver.update_profile(42, Path("/profile/config.json"), old, new)
+        encode.assert_called_once_with(Path("/profile/icon.png"), "Play", "Big")
+        upload.assert_called_once_with(42, b"jpeg", driver.image_id_for_position(1, 1), wake=False)
+
+    def test_side_widget_font_change_refreshes_enabled_sections(self):
+        now = datetime(2026, 12, 16, 12, 34)
+        with patch.object(driver, "render_side_widget", return_value=b"jpeg") as render, patch.object(driver, "set_key_image") as upload:
+            driver.update_side_widgets(42, ["Clock", "Off", "Off"], ["Clock", "Off", "Off"], now, refresh=True, font_size="Big")
+        render.assert_called_once_with("Clock", now, "Big")
+        upload.assert_called_once_with(42, b"jpeg", 16, wake=False)
+
+    @unittest.skipIf(Image is None, "Pillow is required")
+    def test_label_only_and_long_text_render_within_key(self):
+        for size in ("Small", "Medium", "Big"):
+            for label in ("Mute microphone", "A very long device label that needs to fit"):
+                with Image.open(BytesIO(driver.encode_key_image(None, label, size))) as image:
+                    self.assertEqual(image.size, (112, 112))
+                    self.assertEqual(image.format, "JPEG")
+
+    @unittest.skipIf(Image is None, "Pillow is required")
+    def test_device_text_sizes_grow_and_key_label_is_visible(self):
+        from PIL import ImageDraw
+        canvas = Image.new("RGB", (112, 112))
+        draw = ImageDraw.Draw(canvas)
+        sizes = [driver.fitted_font(draw, "12:34", size, 106, 60).size for size in (16, 24, 32)]
+        self.assertEqual(sizes, [16, 24, 32])
+        with Image.open(BytesIO(driver.encode_key_image(None, "Play", "Big"))) as image:
+            self.assertGreater(sum(1 for pixel in image.convert("RGB").getdata() if min(pixel) > 180), 10)
+
     def test_run_dispatches_feature_from_key_press(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             path = Path(temporary_directory) / "config.json"
@@ -36,7 +88,7 @@ class DriverFeatureTests(unittest.TestCase):
                  patch.object(driver, "listen", side_effect=receive_key), \
                  patch.object(driver, "perform_feature_action") as perform:
                 self.assertEqual(driver.main(["run", str(path)]), 0)
-            perform.assert_called_once_with(42, 1, 1, "dice")
+            perform.assert_called_once_with(42, 1, 1, "dice", "Medium")
 
     def test_feature_actions_validate_and_restore_key(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -63,7 +115,7 @@ class DriverFeatureTests(unittest.TestCase):
              patch.object(driver, "set_key_image") as upload:
             driver.perform_feature_action(42, 2, 2, "coin")
         random_result.assert_called_once_with("coin")
-        render.assert_called_once_with("COIN", "heads")
+        render.assert_called_once_with("COIN", "heads", "Medium")
         upload.assert_called_once_with(42, b"jpeg", driver.image_id_for_position(2, 2), wake=False)
 
     def test_input_parser_decodes_known_keys_and_ignores_malformed_states(self):

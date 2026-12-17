@@ -245,7 +245,8 @@ def save_profile(path: Path, profile: dict) -> None:
         entry["image"] = destination.relative_to(path.parent).as_posix()
 
     result = {"version": 1, "brightness": profile["brightness"], "keys": keys,
-              "side_widgets": profile.get("side_widgets", ["Off"] * 3)}
+              "side_widgets": profile.get("side_widgets", ["Off"] * 3),
+              "font_size": profile.get("font_size", "Medium")}
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as temporary:
         temporary_path = Path(temporary.name)
@@ -359,6 +360,7 @@ class ProfileEditor:
         self.action_category = tk.StringVar(value="Other")
         self.image = tk.StringVar()
         self.brightness = tk.IntVar(value=profile["brightness"])
+        self.font_size = tk.StringVar(value=profile.get("font_size", "Medium"))
         self.side_widgets = [tk.StringVar(value=value) for value in profile.get("side_widgets", ["Off"] * 3)]
         self.initialize = tk.BooleanVar(value=False)
         self.status = tk.StringVar(value="Stopped")
@@ -477,6 +479,8 @@ class ProfileEditor:
         ttk.Checkbutton(panel, text="Clear screens before starting", variable=self.initialize).grid(row=13, column=0, columnspan=2, sticky="w", pady=(12, 0))
         self.starter_button = ttk.Button(panel, text="Load starter layout", command=self.load_starter_layout)
         self.starter_button.grid(row=14, column=0, columnspan=2, sticky="w", pady=(12, 0))
+        ttk.Label(panel, text="Device text size").grid(row=15, column=0, sticky="w", pady=(12, 2))
+        ttk.Combobox(panel, textvariable=self.font_size, values=("Small", "Medium", "Big"), state="readonly", width=12).grid(row=16, column=0, sticky="w")
         self.refresh_profiles()
 
         footer = ttk.Frame(root, padding=(20, 0, 20, 16))
@@ -489,7 +493,7 @@ class ProfileEditor:
         self.load_selection()
         self.refresh_grid()
         self.loading = False
-        for variable in (self.label, self.command, self.image, self.brightness, *self.side_widgets):
+        for variable in (self.label, self.command, self.image, self.brightness, self.font_size, *self.side_widgets):
             variable.trace_add("write", self.schedule_save)
         root.protocol("WM_DELETE_WINDOW", self.close)
 
@@ -591,6 +595,7 @@ class ProfileEditor:
         self.profile = _default_profile()
         self.loading = True
         self.brightness.set(self.profile["brightness"])
+        self.font_size.set(self.profile.get("font_size", "Medium"))
         for variable in self.side_widgets:
             variable.set("Off")
         self.load_selection()
@@ -615,6 +620,7 @@ class ProfileEditor:
         self.profile = profile
         self.loading = True
         self.brightness.set(profile["brightness"])
+        self.font_size.set(profile.get("font_size", "Medium"))
         for variable, value in zip(self.side_widgets, profile.get("side_widgets", ["Off"] * 3)):
             variable.set(value)
         self.load_selection()
@@ -864,6 +870,7 @@ class ProfileEditor:
     def save(self, interactive=True):
         self.remember_selection()
         self.profile["brightness"] = self.brightness.get()
+        self.profile["font_size"] = self.font_size.get()
         self.profile["side_widgets"] = [variable.get() for variable in self.side_widgets]
         try:
             save_profile(self.profile_file(self.current_profile_name), self.profile)

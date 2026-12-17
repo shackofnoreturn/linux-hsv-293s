@@ -26,6 +26,8 @@ Side displays can show Clock, Date, Memory, CPU load, or combined audio mute and
 
 The three selectors beside the key grid configure side-display clock, date and memory widgets. To switch layouts from the deck, assign **Other → Switch profile** to a key and enter an existing profile name. Use **Export** and **Import** to move a profile and its images between computers. Imported profiles can run commands, so only import profiles you trust.
 
+Use **Device text size** to choose Small, Medium or Big for key labels, game results and side widgets. The setting is saved per profile. Text already part of an image is not resized.
+
 Custom commands run with your user account. Only use commands and profiles you trust.
 
 Select a key and choose **Configure action...** to browse action categories. Under **Fun**, choose **Roll a die** or **Flip a coin**; pressing that key displays the result on its screen.

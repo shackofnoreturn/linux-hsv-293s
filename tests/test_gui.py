@@ -20,6 +20,25 @@ import driver
 
 @unittest.skipIf(tk is None, "Tk and Pillow are required")
 class GraphicalEditorTests(unittest.TestCase):
+    def test_device_font_size_is_saved_and_exported(self):
+        try:
+            root = tk.Tk()
+        except tk.TclError as error:
+            self.skipTest(f"No graphical session: {error}")
+        root.withdraw()
+        self.addCleanup(root.destroy)
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            path = Path(temporary_directory) / "config.json"
+            editor = gui.ProfileEditor(root, path, gui._default_profile())
+            self.assertEqual(editor.font_size.get(), "Medium")
+            editor.font_size.set("Big")
+            self.assertTrue(editor.save())
+            self.assertEqual(driver.load_profile(path)["font_size"], "Big")
+            archive = path.parent / "profile.zip"
+            gui.export_profile(archive, path)
+            imported = gui.import_profile(archive, path.parent / "imported" / "config.json")
+            self.assertEqual(imported["font_size"], "Big")
+
     def test_new_install_uses_starter_but_existing_blank_profile_is_preserved(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             path = Path(temporary_directory) / "config.json"
