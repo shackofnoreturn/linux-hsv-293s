@@ -96,9 +96,9 @@ ACTION_DETAILS = {
 def starter_profile() -> dict:
     profile = _default_profile()
     layout = {
-        "1-1": "Previous track", "1-2": "Play / pause", "1-3": "Next track",
-        "2-1": "Volume down", "2-2": "Mute audio", "2-3": "Volume up",
-        "3-1": "Mute microphone", "3-2": "Open browser", "3-3": "Open files",
+        "1-1": "Previous track", "1-2": "Play / pause", "1-3": "Next track", "1-4": "Stop playback", "1-5": "Pause",
+        "2-1": "Volume down", "2-2": "Mute audio", "2-3": "Volume up", "2-4": "Open terminal", "2-5": "Lock screen",
+        "3-1": "Mute microphone", "3-2": "Open browser", "3-3": "Open files", "3-4": "Roll a die", "3-5": "Flip a coin",
     }
     for position, action in layout.items():
         icon = ACTION_DETAILS[action][1]
@@ -107,6 +107,8 @@ def starter_profile() -> dict:
             "image": str(Path(__file__).parent / "icons" / f"{icon}.png"),
             "command": PRESET_ACTIONS[action],
         }
+        if action in ("Roll a die", "Flip a coin"):
+            profile["keys"][position]["feature"] = "dice" if action == "Roll a die" else "coin"
     return profile
 
 

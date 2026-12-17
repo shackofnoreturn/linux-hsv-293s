@@ -18,7 +18,7 @@ Run this from the downloaded project directory as your normal user. The installe
 
 ## Configure a profile
 
-The app starts the device automatically. On a new installation, Default includes media, volume, microphone, browser and file actions. Existing layouts are preserved; to replace Default's keys with these actions, select Default and choose **Load starter layout**. Select a key to choose a built-in or custom image and an action. Close the built-in picker with **Cancel** or Escape. Adjust brightness with the slider. Changes are saved and applied automatically while the device is running.
+The app starts the device automatically. On a new installation, all 15 Default keys have actions for media, audio, applications, screen locking and games. Existing layouts are preserved; to replace Default's keys with these actions, select Default and choose **Load starter layout**. Select a key to choose a built-in or custom image and an action. Close the built-in picker with **Cancel** or Escape. Adjust brightness with the slider. Changes are saved and applied automatically while the device is running.
 
 Choose **New profile** to create a separate layout, and switch between profiles using the dropdown. To remove the selected profile, choose **Delete profile** and confirm; the app switches back to Default. Keep the app open to use key actions. The optional **Clear screens before starting** setting erases all key images before applying the profile.
 

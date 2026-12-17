@@ -26,8 +26,13 @@ class GraphicalEditorTests(unittest.TestCase):
             with patch.object(gui.tk, "Tk"), patch.object(gui, "ProfileEditor") as editor:
                 self.assertEqual(gui.main(["--config", str(path)]), 0)
             profile = editor.call_args.args[2]
+            self.assertEqual(set(profile["keys"]), {f"{row}-{column}" for row in range(1, 4) for column in range(1, 6)})
             self.assertEqual(profile["keys"]["1-2"]["command"], gui.PRESET_ACTIONS["Play / pause"])
             self.assertEqual(profile["keys"]["2-2"]["command"], gui.PRESET_ACTIONS["Mute audio"])
+            self.assertEqual(profile["keys"]["2-4"]["command"], gui.PRESET_ACTIONS["Open terminal"])
+            self.assertEqual(profile["keys"]["2-5"]["command"], gui.PRESET_ACTIONS["Lock screen"])
+            self.assertEqual(profile["keys"]["3-4"]["feature"], "dice")
+            self.assertEqual(profile["keys"]["3-5"]["feature"], "coin")
             for entry in profile["keys"].values():
                 self.assertTrue(Path(entry["image"]).is_file())
             path.write_text(json.dumps({"version": 1, "brightness": 40, "keys": {}}), encoding="utf-8")
@@ -56,6 +61,9 @@ class GraphicalEditorTests(unittest.TestCase):
                 editor.load_starter_layout()
             saved = driver.load_profile(path)
             self.assertEqual(saved["keys"]["1-2"]["command"], gui.PRESET_ACTIONS["Play / pause"])
+            self.assertEqual(len(saved["keys"]), 15)
+            self.assertEqual(saved["keys"]["3-4"]["feature"], "dice")
+            self.assertEqual(saved["keys"]["3-5"]["feature"], "coin")
             self.assertEqual(saved["brightness"], 35)
             self.assertEqual(saved["side_widgets"][0], "Clock")
 
